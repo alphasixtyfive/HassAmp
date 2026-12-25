@@ -43,20 +43,15 @@ internal sealed class AboutForm : PreferencesWindow
         SelectPage(0);
 
         var version = typeof(AboutForm).Assembly.GetName().Version!.ToString(3);
-        Footer(new Label { Text = "Copyright © 2026 alphasixtyfive" }, 340);
-        Footer(new Label { Text = $"v{version} (x64)" }, 354);
-        const string site = "github.com/alphasixtyfive/HassAmp";
-        var link = new LinkLabel
-        {
-            Text = $"Visit {site} for updates.", LinkArea = new LinkArea(6, site.Length),
-            LinkColor = Color.Navy, UseCompatibleTextRendering = true
-        };
+        Footer(new Label { Text = $"v{version} (x64)" }, 347);
+        var link = new LinkLabel { Text = "Check for updates", LinkColor = Color.Navy };
         link.LinkClicked += (_, _) =>
         {
-            try { Process.Start(new ProcessStartInfo($"https://{site}/releases/latest") { UseShellExecute = true }); }
-            catch (System.ComponentModel.Win32Exception) { link.Text = site; link.LinkArea = new LinkArea(0, site.Length); }
+            const string releases = "https://github.com/alphasixtyfive/HassAmp/releases/latest";
+            try { Process.Start(new ProcessStartInfo(releases) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { link.Text = "Could not open the browser. Click to retry."; }
         };
-        Footer(link, 369);
+        Footer(link, 366);
     }
 
     private void Footer(Label label, int y)
@@ -105,7 +100,7 @@ internal sealed class AboutForm : PreferencesWindow
     private const string Credits = """
         HassAmp
 
-        A Home Assistant player by alphasixtyfive
+        A music player for Home Assistant
         Based on HASS Connect
 
         Original Winamp Classic skin

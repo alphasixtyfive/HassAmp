@@ -652,7 +652,7 @@ try {
     }
     $bounds = Get-Box $about
     $scale = ($bounds[2] - $bounds[0]) / 474.0
-    $versionLine = Get-ChildControl $about (118*$scale) (180*$scale)
+    $versionLine = Get-ChildControl $about (118*$scale) (177*$scale)
     $text = [Text.StringBuilder]::new(64)
     [void][TestWindow]::ReadText($versionLine, 0xD, $text.Capacity, $text)
     $version = (Get-Item -LiteralPath $AppPath).VersionInfo.FileVersionRaw.ToString(3)

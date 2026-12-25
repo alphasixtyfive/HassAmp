@@ -57,37 +57,19 @@ internal sealed class AboutLogo : Control
         var image = new Bitmap(Columns * 2, Rows * 2);
         using var g = Graphics.FromImage(image);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var llama = new GraphicsPath();
-        llama.AddLines([new Point(192, 88), new(200, 80), new(203, 80), new(200, 68), new(208, 76),
-            new(213, 66), new(213, 80), new(217, 89), new(224, 107)]);
-        llama.AddBezier(224, 107, 235, 131, 267, 107, 282, 122);
-        llama.AddLines([new Point(282, 122), new(291, 114), new(290, 125), new(285, 130),
-            new(276, 171), new(276, 221), new(270, 221), new(266, 163), new(231, 163),
-            new(226, 219), new(219, 219), new(216, 157), new(204, 137), new(205, 93), new(196, 94), new(192, 92)]);
-        llama.CloseFigure();
-        using var rim = new Pen(Color.FromArgb(111, 22, 6), 3) { LineJoin = LineJoin.Round };
-        g.DrawPath(rim, llama);
-        g.FillPath(Brushes.Black, llama);
-        using var icon = Icon.ExtractIcon(Application.ExecutablePath, 0, 96);
-        if (icon != null) g.DrawIcon(icon, new Rectangle(89, 116, 96, 96));
+        using var icon = Icon.ExtractIcon(Application.ExecutablePath, 0, 80);
+        if (icon != null) g.DrawIcon(icon, new Rectangle(85, 104, 80, 80));
 
         using var face = new FontFamily("Arial");
+        using var word = new GraphicsPath();
+        word.AddString("HASSAMP", face, (int)FontStyle.Bold, 48, Point.Empty, StringFormat.GenericTypographic);
+        using var fit = new Matrix(word.GetBounds(), [new Point(171, 122), new Point(367, 122), new Point(171, 166)]);
+        word.Transform(fit);
+        using var gold = new LinearGradientBrush(new Point(0, 121), new Point(0, 167), Color.Gold, Color.Orange);
         using var edge = new Pen(Color.Black, 4) { LineJoin = LineJoin.Round };
-        using var gold = new LinearGradientBrush(new Point(0, 165), new Point(0, 209), Color.FromArgb(255, 185, 0), Color.FromArgb(255, 227, 37));
-        using var copper = new LinearGradientBrush(new Point(0, 138), new Point(0, 163), Color.FromArgb(255, 190, 50), Color.FromArgb(210, 53, 8));
-        Word("ALPHASIXTYFIVE", new Rectangle(172, 139, 181, 22), copper);
-        Word("HASSAMP", new Rectangle(162, 166, 199, 41), gold);
+        g.DrawPath(edge, word);
+        g.FillPath(gold, word);
         return image;
-
-        void Word(string text, Rectangle bounds, Brush ink)
-        {
-            using var path = new GraphicsPath();
-            path.AddString(text, face, (int)FontStyle.Bold, 48, Point.Empty, StringFormat.GenericTypographic);
-            using var fit = new Matrix(path.GetBounds(), [bounds.Location, new Point(bounds.Right, bounds.Top), new Point(bounds.Left, bounds.Bottom)]);
-            path.Transform(fit);
-            g.DrawPath(edge, path);
-            g.FillPath(ink, path);
-        }
     }
 
     protected override void Dispose(bool disposing)

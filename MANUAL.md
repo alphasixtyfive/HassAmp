@@ -45,7 +45,7 @@ three seconds until the connection is back.
 | Control | Action |
 | --- | --- |
 | Top left button or right click | Open the player menu |
-| Ctrl+F1 | Open About HassAmp to check the running version |
+| Ctrl+F1 | About HassAmp, keyboard shortcuts and version history |
 | Top right buttons | Minimize, roll up into WindowShade, close |
 | Double click the title bar or Ctrl+W | Toggle WindowShade |
 | Z, X, C, V, B | Previous, play, pause or resume, stop, next |
@@ -61,6 +61,10 @@ three seconds until the connection is back.
 | J | Find a song in the queue or current folder and jump to it |
 | PL or Alt+E | Show or hide the music library |
 | Eject or L | Open the music library |
+
+The version number is below the logo in **About HassAmp**. Use the left and
+right arrows to switch tabs. The link at the bottom opens the latest release.
+Press **Esc** to close the window.
 
 Drag the player to move the windows together. Hold Shift to ignore screen edges.
 Drag a panel away by its title bar to detach it. Dock the playlist below

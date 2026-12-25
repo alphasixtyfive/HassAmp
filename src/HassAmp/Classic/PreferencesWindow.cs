@@ -51,8 +51,9 @@ internal class PreferencesWindow : Form
         var end = _active ? Color.FromArgb(166, 202, 240) : Color.FromArgb(181, 181, 181);
         using var gradient = new LinearGradientBrush(title, start, end, LinearGradientMode.Horizontal);
         g.FillRectangle(gradient, title);
-        g.DrawIcon(_icon, Box(5, 4, 16, 16));
-        TextRenderer.DrawText(g, Text, _caption, Box(24, 3, _width - 49, 18), _active ? Color.White : BackColor,
+        if (ShowIcon) g.DrawIcon(_icon, Box(5, 4, 16, 16));
+        int left = ShowIcon ? 24 : 6;
+        TextRenderer.DrawText(g, Text, _caption, Box(left, 3, _width - left - 25, 18), _active ? Color.White : BackColor,
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 

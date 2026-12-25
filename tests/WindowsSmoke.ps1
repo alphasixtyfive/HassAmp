@@ -511,7 +511,7 @@ function Save-View($Window, $Name) {
     finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
     try {
         if ($CaptureDirectory) { $image.Save((Join-Path $CaptureDirectory "$Name.png"), [Drawing.Imaging.ImageFormat]::Png) }
-        if ($Name -notin 'menu','about','jump','presets','visualmenu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
+        if ($Name -notlike 'about*' -and $Name -notin 'menu','jump','presets','visualmenu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
             $rect = [Drawing.Rectangle]::new(0,0,$image.Width,$image.Height)
             $bits = $image.LockBits($rect, [Drawing.Imaging.ImageLockMode]::ReadOnly, $image.PixelFormat)
             $pixels = [int[]]::new($image.Width * $image.Height)
@@ -641,6 +641,29 @@ try {
     Wait-Request 'waveform study-queue'
     Start-Sleep -Milliseconds 350
     Save-View $main player
+    $menu = Open-SkinMenu $main 10 7
+    $menuBounds = Get-Box $menu
+    Invoke-Skin $menu 44 ([int](($menuBounds[3] - $menuBounds[1]) * 0.45))
+    $about = Wait-Window 'About HassAmp'
+    Save-View $about about
+    if ($CaptureDirectory) {
+        Start-Sleep -Milliseconds 200
+        Save-View $about aboutFrame
+    }
+    $bounds = Get-Box $about
+    $scale = ($bounds[2] - $bounds[0]) / 474.0
+    $versionLine = Get-ChildControl $about (118*$scale) (180*$scale)
+    $text = [Text.StringBuilder]::new(64)
+    [void][TestWindow]::ReadText($versionLine, 0xD, $text.Capacity, $text)
+    $version = (Get-Item -LiteralPath $AppPath).VersionInfo.FileVersionRaw.ToString(3)
+    if ($text.ToString() -ne "v$version (x64)") { throw "About does not match the executable version $version." }
+    foreach ($tab in 1,2,3,0) {
+        Invoke-Button $about ((34+56.5*$tab)*$scale) (19*$scale)
+        Save-View $about "about$tab"
+    }
+    [void][TestWindow]::PostMessage($about,0x100,27,0)
+    [void](Wait-For { ![TestWindow]::IsWindowVisible($about) } 'Escape to close About')
+    Write-Host "Verified About HassAmp $version"
 
     # A restored player can receive a final paint while Windows closes the active playlist.
     foreach ($playlistOpen in $false, $true) {
@@ -949,22 +972,7 @@ try {
     $menu = Open-SkinMenu $main 10 7
     Save-View $menu menu
     $menuBounds = Get-Box $menu
-    $menuHeight = $menuBounds[3] - $menuBounds[1]
-    Invoke-Skin $menu 44 ([int]($menuHeight * 0.45))
-    $about = Wait-Window 'About HassAmp'
-    Save-View $about about
-    $bounds = Get-Box $about
-    $scale = ($bounds[2] - $bounds[0]) / 268.0
-    $heading = Get-ChildControl $about (45*$scale) (21*$scale)
-    $text = [Text.StringBuilder]::new(64)
-    [void][TestWindow]::ReadText($heading, 0xD, $text.Capacity, $text)
-    $version = (Get-Item -LiteralPath $AppPath).VersionInfo.FileVersionRaw.ToString(3)
-    if ($text.ToString() -ne "HassAmp $version") { throw "About does not match the executable version $version." }
-    Invoke-Button $about (109*$scale) (49*$scale)
-    if ([TestWindow]::IsWindowVisible($about)) { throw 'OK did not close About' }
-    Write-Host "Verified About HassAmp $version"
-    $menu = Open-SkinMenu $main 10 7
-    Invoke-Skin $menu 44 ([int]($menuHeight * 0.17))
+    Invoke-Skin $menu 44 ([int](($menuBounds[3] - $menuBounds[1]) * 0.17))
     Wait-Request 'autoplay False'
     $menu = Open-SkinMenu $main 10 7
     Invoke-Skin $menu 44 26

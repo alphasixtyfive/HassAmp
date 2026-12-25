@@ -1,27 +1,67 @@
 # HassAmp
 
-A little Windows remote for Home Assistant with the classic Winamp 2.91 skin.
+A little Windows remote for Home Assistant in the classic Winamp 2.91 skin.
+Pick a room and play something. The music comes out of the speaker in that room.
 
-**[Download for Windows x64](https://github.com/alphasixtyfive/HassAmp/releases/latest)**
+**[Download HassAmp for Windows x64](https://github.com/alphasixtyfive/HassAmp/releases/latest)**
 
-Choose **Standalone** to get everything in one ZIP. If you already have the
-.NET 10 Desktop Runtime, grab **Compact**. Unzip it and run `HassAmp.exe`.
+![HassAmp playing Breathe with the equalizer open and the playlist docked on the right](screenshots/side.png)
 
-![HassAmp playing The Prodigy with the classic playlist open](hassamp.png)
+## Getting started
 
-Enter your Home Assistant URL and a long-lived access token, then pick a
-player. The music plays in that room.
+1. Grab **Standalone** or, if you have the .NET 10 Desktop Runtime, **Compact**.
+   Unzip it and run `HassAmp.exe`.
+2. Enter your Home Assistant address and a long-lived access token. You can
+   create one under **Profile → Security** in Home Assistant.
+3. Pick a player. Click **PL** to browse music or press **Ctrl+P** for Preferences.
 
-**PL** opens the library. Press **Ctrl+Q** to see the Music Assistant queue
-or **J** to jump to a song. Drag the playlist to the right edge of the
-player to snap them together.
+Drag the playlist by its title bar to the top right corner of the player.
+It snaps into place and moves with the player. You can dock it underneath too.
 
-**EQ** opens the equalizer on supported Music Assistant players.
-Right click it for speaker controls. **Ctrl+P** opens Preferences.
+## Music Assistant
 
-For the bouncing bars, enable **MilkDrop Visualizer** in Music Assistant.
-If a public MP3 station has no waveform, HassAmp can read the same stream
-silently on your PC. Switch this off in **Preferences → Playback**.
+Basic playback works with Home Assistant alone. For the queue, EQ and
+visualizer, HassAmp talks to the Music Assistant app through the Home
+Assistant sidebar. You only need the Home Assistant token.
+
+Set up the [Music Assistant integration](https://www.home-assistant.io/integrations/music_assistant/).
+If your speaker appears twice, pick the **Music Assistant** version and
+start a track from its library.
+
+With the playlist open, **Ctrl+Q** switches between the library and the
+playing queue. White marks the current song. Blue marks your selection.
+Press **J**, type part of the artist or title, then hit Enter to jump.
+
+![Jump to File showing all the Prodigy tracks in the queue](screenshots/jump.png)
+
+## Equalizer
+
+**EQ** opens ten bands and a preamp on compatible players. Click **ON**
+to enable it. Try **Presets → Rock**, then click **ON** again to
+compare. **AUTO** lowers the preamp by the largest boost.
+
+The sliders adjust [digital signal processing](https://www.music-assistant.io/dsp/)
+for that room in Music Assistant. Music Assistant saves the levels when you change them.
+Grouped speakers and custom DSP setups open the speaker controls instead.
+You can also get there by right clicking the equalizer.
+
+![Speaker controls with volume, mute, input and sound mode](screenshots/speaker.png)
+
+## Bouncing bars
+
+In Music Assistant, open **Settings → Plugins → Add a plugin** and choose
+[MilkDrop Visualizer](https://www.music-assistant.io/plugins/milkdrop-visualizer/).
+HassAmp uses the playing queue's live waveform. The bars show how much
+bass, midrange and treble are in the music. Click the display to switch
+to the oscilloscope or turn it off. Right click to change the bands,
+peaks and falloff speed.
+
+![The oscilloscope follows the playing track](screenshots/oscilloscope.png)
+
+Some radio stations send no waveform. For a direct public MP3 stream,
+HassAmp can open a silent copy on your PC. It uses extra bandwidth and
+can be a few seconds out of sync. Turn it off in **Preferences → Playback**.
+HassAmp never uses the microphone.
 
 ## Build
 

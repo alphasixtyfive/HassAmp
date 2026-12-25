@@ -4,6 +4,8 @@ A portable Home Assistant remote for Windows, built around the original
 Winamp 2.91 skin. The player opens at double size (550 × 232 pixels) with
 square corners. Audio plays on the Home Assistant device you select.
 
+![Classic stacked layout with the equalizer and playlist](hassamp.png)
+
 ## Connect
 
 1. [Download the latest release](https://github.com/alphasixtyfive/HassAmp/releases/latest).
@@ -68,13 +70,29 @@ square on each title bar rolls that window up separately. Ctrl+W rolls up
 the active window. HassAmp restores open panels, positions and WindowShade
 settings the next time it starts.
 
+## Music Assistant
+
+HassAmp uses the [Music Assistant integration](https://www.home-assistant.io/integrations/music_assistant/)
+to control playback through Home Assistant. For the queue, EQ and waveform it
+also needs the Music Assistant app in the Home Assistant sidebar. A standalone
+Music Assistant server with only the integration can still provide basic controls.
+
+If two players have the same name, choose the one the integration created.
+Play a track from the Music Assistant library and press **Ctrl+Q** in the
+playlist. A queue with the current song highlighted confirms the connection.
+
 ## Equalizer
 
-On a compatible Music Assistant player, **EQ** opens the ten band equalizer.
+On a compatible Music Assistant player, **EQ** opens the ten-band equalizer.
 **ON** switches processing on or off. Drag a slider to change its gain.
-**AUTO** lowers the preamp to compensate for the largest boost.
-**PRESETS** offers Flat, Rock, Pop and Voice. These settings are saved
-to the room in Music Assistant. Some changes can briefly interrupt playback.
+The faders run from bass on the left to treble on the right. A change is
+sent when you release the slider. **AUTO** lowers the preamp by the largest
+boost. For example, a 4 dB boost sets the preamp to −4 dB. Moving the
+preamp yourself switches AUTO off.
+
+**PRESETS** offers Flat, Rock, Pop and Voice. Music Assistant saves the
+band levels and preamp for that room. AUTO lasts until you close the EQ
+window or change players. Some changes can briefly interrupt playback.
 
 Right click the equalizer to switch to **Sound controls**. HassAmp uses this
 view for grouped speakers, custom DSP setups and players without compatible
@@ -83,12 +101,19 @@ to silence the speaker, **INPUT** to change source or **PRESETS** for sound mode
 
 ## Live visualization
 
-For the Music Assistant app in Home Assistant, enable **MilkDrop Visualizer**
-in Music Assistant and play a track through its queue. HassAmp uses the
+Open **Settings → Plugins → Add a plugin** in Music Assistant. Pick
+[MilkDrop Visualizer](https://www.music-assistant.io/plugins/milkdrop-visualizer/)
+and play a track through the Music Assistant queue. HassAmp uses the
 selected queue's timestamped waveform for the spectrum and oscilloscope.
 The same display appears in WindowShade and the wide playlist. Click the
 display to cycle modes. Right click it to choose wide or thin bars, turn
 peaks on or off and adjust how fast the bars and peaks fall.
+
+![Visualizer menu with band width, peaks and falloff controls](screenshots/visualizer.png)
+
+The oscilloscope draws the audio samples in time order. The spectrum analyzer
+splits those same samples into frequency bands. The peak markers hang briefly
+above the bars. Switching the EQ off leaves the visualizer running.
 
 Some stations supply no waveform. After two seconds, HassAmp can open the
 same public MP3 stream silently on this PC. This uses extra bandwidth and

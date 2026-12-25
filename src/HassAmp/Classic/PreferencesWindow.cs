@@ -8,11 +8,15 @@ internal class PreferencesWindow : Form
     private readonly Font _body = new("Tahoma", 8.25f);
     private readonly Font _caption = new("Tahoma", 8.25f, FontStyle.Bold);
     private readonly Icon _icon;
+    private readonly int _width;
+    private readonly int _height;
     private bool _pressingClose;
     private bool _active;
 
-    protected PreferencesWindow()
+    protected PreferencesWindow(int width = 470, int height = 322)
     {
+        _width = width;
+        _height = height;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
@@ -24,19 +28,19 @@ internal class PreferencesWindow : Form
         Text = "HassAmp Preferences";
         _icon = Icon.ExtractIcon(Application.ExecutablePath, 0, Px(16)) ?? new Icon(SystemIcons.Application, Px(16), Px(16));
         Icon = _icon;
-        ClientSize = new Size(Px(470), Px(322));
+        ClientSize = new Size(Px(width), Px(height));
         Activated += (_, _) => { _active = true; Invalidate(); };
         Deactivate += (_, _) => { _active = false; Invalidate(); };
         TextChanged += (_, _) => Invalidate();
     }
 
-    // Preferences follows desktop DPI independently of the player skin's zoom.
+    // Windows dialogs follow desktop DPI independently of the player skin's zoom.
     protected int Px(int logical) => (int)Math.Round(logical * DeviceDpi / 96d);
     protected Rectangle Box(int x, int y, int w, int h) =>
         Rectangle.FromLTRB(Px(x), Px(y), Px(x + w), Px(y + h));
 
-    private Rectangle TitleBar => Box(3, 3, 464, 18);
-    private Rectangle CloseBox => Box(449, 5, 16, 14);
+    private Rectangle TitleBar => Box(3, 3, _width - 6, 18);
+    private Rectangle CloseBox => Box(_width - 21, 5, 16, 14);
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -48,7 +52,7 @@ internal class PreferencesWindow : Form
         using var gradient = new LinearGradientBrush(title, start, end, LinearGradientMode.Horizontal);
         g.FillRectangle(gradient, title);
         g.DrawIcon(_icon, Box(5, 4, 16, 16));
-        TextRenderer.DrawText(g, Text, _caption, Box(24, 3, 421, 18), _active ? Color.White : BackColor,
+        TextRenderer.DrawText(g, Text, _caption, Box(24, 3, _width - 49, 18), _active ? Color.White : BackColor,
             TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -56,10 +60,10 @@ internal class PreferencesWindow : Form
         using var face = new SolidBrush(BackColor);
         using var dark = new SolidBrush(Color.FromArgb(64, 64, 64));
         Edge(ClientRectangle, face, dark);
-        Edge(Box(1, 1, 468, 320), Brushes.White, Brushes.Gray);
+        Edge(Box(1, 1, _width - 2, _height - 2), Brushes.White, Brushes.Gray);
         g.FillRectangle(face, CloseBox);
         Edge(CloseBox, down ? Brushes.Gray : Brushes.White, down ? Brushes.White : dark);
-        Edge(Box(450, 6, 14, 12), down ? dark : face, down ? face : Brushes.Gray);
+        Edge(Box(_width - 20, 6, 14, 12), down ? dark : face, down ? face : Brushes.Gray);
         // Center the X in device pixels. Rounding each diagonal step at
         // fractional desktop scales gives the two arms different weights.
         var stroke = Px(2);

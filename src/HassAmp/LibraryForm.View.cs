@@ -5,7 +5,8 @@ namespace HassAmp;
 internal sealed partial class LibraryForm
 {
     private const int DefaultHeight = 203;
-    private const int RowTop = 33, RowHeight = 12;
+    private const int RowHeight = 12;
+    private int RowTop => _page?.QueueId != null && !_query.Visible ? 20 : 33;
     private static readonly string[] Actions = ["Add", "Remove", "Select", "Settings", "Options"];
     private static readonly string[] Transport = ["Previous", "Play", "Pause", "Stop", "Next", "Eject"];
     private Classic.PixelSurface _surface = new(DefaultHeight);
@@ -18,11 +19,32 @@ internal sealed partial class LibraryForm
     private int ThumbTop => 20 + (_footer - 38) * _first / Math.Max(1, LastScroll);
     private bool _shade;
     private string? _pressed, _hover;
+    private HomeAssistant.MediaBrowseItem? _hintRow;
     private int VisibleRows => (_footer - RowTop) / RowHeight;
     private int LastScroll => Math.Max(0, _rows.Length - VisibleRows);
     private Rectangle Box(int x, int y, int width, int height) => new(x * Zoom, y * Zoom, width * Zoom, height * Zoom);
 
     public bool Shaded => _shade;
+
+    protected override void WndProc(ref Message m)
+    {
+        const int Moving = 0x0216;
+        if (m.Msg == Moving)
+        {
+            // WM_MOVING passes a screen RECT. Snap while dragging, before the mouse is released.
+            var at = new Point(Marshal.ReadInt32(m.LParam), Marshal.ReadInt32(m.LParam, 4));
+            if (_player.LibrarySnap(at) is Point snap)
+            {
+                Marshal.WriteInt32(m.LParam, snap.X);
+                Marshal.WriteInt32(m.LParam, 4, snap.Y);
+                Marshal.WriteInt32(m.LParam, 8, snap.X + Width);
+                Marshal.WriteInt32(m.LParam, 12, snap.Y + Height);
+                m.Result = 1;
+                return;
+            }
+        }
+        base.WndProc(ref m);
+    }
 
     public void ToggleShade()
     {
@@ -181,12 +203,16 @@ internal sealed partial class LibraryForm
             return;
         }
 
-        var title = _page?.Folder.Title;
-        if (string.IsNullOrWhiteSpace(title)) title = _page?.Entry?.Title;
-        var prompt = _query.Visible ? (CanSearch ? "Search" : "Filter") : _history.Count == 0 ? "Music library" : $"[..] {title}";
-        Line(prompt, 15, 20, _query.Visible ? 34 : 193 + Extra, _current);
-        if (_canBrowse)
-            Line(_query.Visible ? "[Clear]" : CanSearch ? "[Search]" : "[Filter]", 213 + Extra, 20, 42, _current);
+        if (RowTop > 20)
+        {
+            var title = _page?.Folder.Title;
+            if (string.IsNullOrWhiteSpace(title)) title = _page?.Entry?.Title;
+            var root = _history.Count == 0 && _page?.Entry == null;
+            var prompt = _query.Visible ? (CanSearch ? "Search" : "Filter") : root ? "Music library" : $"[..] {title}";
+            Line(prompt, 15, 20, _query.Visible ? 34 : 193 + Extra, _current);
+            if (_canBrowse)
+                Line(_query.Visible ? "[Clear]" : CanSearch ? "[Search]" : "[Filter]", 213 + Extra, 20, 42, _current);
+        }
 
         if (!_canBrowse && state != null)
         {
@@ -211,7 +237,6 @@ internal sealed partial class LibraryForm
             var caption = item.CanExpand ? $"[{item.Title}]" : item.Title;
             if (item.TrackDetails?.Version is { } version) caption += $" ({version})";
             if (item.TrackDetails?.Album is { } album) caption += $" - {album}";
-            if (item.Recommended) caption += " [Autoplay]";
             var current = IsCurrent(item);
             var width = 238 + Extra;
             if ((item.Duration ?? (current ? state?.Duration : null)) is double duration)
@@ -248,7 +273,7 @@ internal sealed partial class LibraryForm
             if (y < RowTop)
             {
                 if (right >= 211 && _canBrowse) return _query.Visible ? "Back" : "Find";
-                return _history.Count > 0 || _query.Visible ? "Back" : null;
+                return _history.Count > 0 || _page?.Entry != null || _query.Visible ? "Back" : null;
             }
             if (!_canBrowse && _player.Playback != null && y < RowTop + RowHeight && x >= 97) return "Choose";
             if (_canBrowse && _message is null && y < RowTop + VisibleRows * RowHeight && RowAt(y) < _rows.Length)
@@ -327,7 +352,8 @@ internal sealed partial class LibraryForm
             case "Shade": ToggleShade(); break;
             case "Find": FocusSearch(); break;
             case "Back": Back(); break;
-            case "Options": ShowOptions(e.Location); break;
+            case "Options": ListMenu(); break;
+            case "Settings": MiscMenu(); break;
             case "Add": AddMenu(); break;
             case "Remove": RemoveMenu(); break;
             case "Select": SelectMenu(); break;
@@ -335,7 +361,7 @@ internal sealed partial class LibraryForm
             case "Eject": FocusSearch(); break;
             case "Up": ScrollTo(_first - 1); break;
             case "Down": ScrollTo(_first + 1); break;
-            case "Time" or "Visual" or "Choose" or "Settings" or "Previous" or "Play" or "Pause" or "Stop" or "Next": _player.RunAction(pressed); break;
+            case "Time" or "Visual" or "Choose" or "Previous" or "Play" or "Pause" or "Stop" or "Next": _player.RunAction(pressed); break;
         }
     }
 
@@ -376,6 +402,18 @@ internal sealed partial class LibraryForm
         if (Capture && _pressed == "Scroll") DragThumb(p.Y);
         var hit = Resizing || _pressed == "Scroll" ? _pressed : Hit(p);
         Pointer(hit);
+        if (hit == "Row")
+        {
+            var row = _rows[RowAt(p.Y)];
+            if (_hover != hit || _hintRow != row)
+            {
+                _hintRow = row;
+                Hint(row.Recommended ? row.Title + " (Autoplay)" : row.Title);
+                _hover = hit;
+                Invalidate();
+            }
+            return;
+        }
         if (hit == _hover) return;
         _hover = hit;
         Hint(hit switch
@@ -390,7 +428,8 @@ internal sealed partial class LibraryForm
             "Queue" => _page?.QueueId == null ? "Show playing queue (Ctrl+Q)" : "Return to library (Ctrl+Q)",
             "Time" => "Elapsed / remaining",
             "Visual" => _player.VisualizerStatus,
-            "Options" => "Library options",
+            "Settings" => "Miscellaneous",
+            "Options" => "List options",
             "Shade" => "WindowShade",
             "Resize" or "Width" or "Height" => "Resize music library",
             null or "Move" or "Scroll" or "Row" => "",

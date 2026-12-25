@@ -52,6 +52,7 @@ internal sealed partial class PlayerForm
             var changed = ActiveQueue?.ItemId != info.ItemId || ActiveQueue?.Count != info.Count ||
                 ActiveQueue?.Number != info.Number;
             ActiveQueue = info;
+            UpdateVisualizer();
             if (changed) _library?.QueueChanged();
             if (_pointed == "Format") Hint(FormatHint());
             if (Playback != null) SetTitle(TrackTitle(Playback));

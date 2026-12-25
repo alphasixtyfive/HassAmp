@@ -29,6 +29,7 @@ internal sealed partial class PlayerForm
                 if (_library != null) _library.Close();
                 else OpenLibrary();
                 break;
+            case "Jump": JumpToTrack(); break;
             case "Browse": OpenLibrary(); break;
             case "Search": OpenLibrary(); _library?.FocusSearch(); break;
             case "Top": Save(_profile with { AlwaysOnTop = !TopMost }); break;

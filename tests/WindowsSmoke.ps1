@@ -83,13 +83,15 @@ public static class TestWindow {
             if (bars != (view == "wide") || wave != (view == "wideWave"))
                 throw new Exception("Wrong playlist visualization in " + view);
         }
+        if (view == "restoredqueue" && (pixels[(32*width+13)*scale] & 0xffffff) != 0x0000c6)
+            throw new Exception("Did not restore the selected queue row.");
         if (view == "following") {
-            // Track four must scroll into the third visible row with both white text and a blue selection.
+            // Track four must scroll into the second visible row with both white text and a blue selection.
             bool current = false;
-            for (int y = 57; y < 69; y++)
+            for (int y = 32; y < 44; y++)
             for (int x = 15; x < 180; x++)
                 current |= (pixels[(y*width+x)*scale] & 0xffffff) == 0xffffff;
-            if (!current || (pixels[(57*width+13)*scale] & 0xffffff) != 0x0000c6)
+            if (!current || (pixels[(32*width+13)*scale] & 0xffffff) != 0x0000c6)
                 throw new Exception("The queue did not follow the new song.");
         }
         if (view == "audio") {
@@ -276,6 +278,25 @@ $server = Start-Job -ArgumentList $work -ScriptBlock {
                 }
                 if ($request.Url.AbsolutePath -eq '/api/hassio_ingress/fixture/api') {
                     $command = [IO.StreamReader]::new($request.InputStream).ReadToEnd() | ConvertFrom-Json
+                    if ($command.command -in 'players/get','config/players/dsp/get','config/players/dsp/save') {
+                        if ($command.args.player_id -ne 'study-queue' -or $request.Cookies['ingress_session'].Value -ne 'fixture' -or
+                            $request.Headers['Authorization']) { throw 'Unexpected DSP player or credentials.' }
+                        if (!(Test-Path (Join-Path $folder 'dsp'))) { $response.StatusCode=404; continue }
+                        if (!$dsp) { $dsp = @{enabled=$false;filters=@(@{type='gain';enabled=$true;gain=0.0})} }
+                        if ($command.command -eq 'config/players/dsp/save') {
+                            $dsp = $command.args.config
+                            $curve = $dsp.filters[1].bands
+                            $message = "DSP $($dsp.enabled) $($curve.Count) $($curve[0].gain)"
+                            [IO.File]::AppendAllText((Join-Path $folder 'requests'), $message + [Environment]::NewLine)
+                        }
+                        $data = if ($command.command -eq 'players/get') {
+                            @{player_id='study-queue';type='player';enabled=$true;available=$true;group_members=@()}
+                        } else { $dsp }
+                        $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $data -Depth 9 -Compress))
+                        $response.ContentType = 'application/json'
+                        $response.OutputStream.Write($bytes,0,$bytes.Length)
+                        continue
+                    }
                     if ($command.args.queue_id -ne 'study-queue' -or $request.Cookies['ingress_session'].Value -ne 'fixture' -or
                         $request.Headers['Authorization']) { throw 'Unexpected queue or Music Assistant credentials.' }
                     if ($command.command -eq 'player_queues/autoplay') {
@@ -489,7 +510,7 @@ function Save-View($Window, $Name) {
     finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
     try {
         if ($CaptureDirectory) { $image.Save((Join-Path $CaptureDirectory "$Name.png"), [Drawing.Imaging.ImageFormat]::Png) }
-        if ($Name -notin 'menu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
+        if ($Name -notin 'menu','jump','presets','visualmenu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
             $rect = [Drawing.Rectangle]::new(0,0,$image.Width,$image.Height)
             $bits = $image.LockBits($rect, [Drawing.Imaging.ImageLockMode]::ReadOnly, $image.PixelFormat)
             $pixels = [int[]]::new($image.Width * $image.Height)
@@ -625,6 +646,11 @@ try {
         if ($playlistOpen) {
             Invoke-Skin $main 251 62
             $pl = Wait-Window 'HassAmp Playlist'
+            $b = Get-Box $main
+            [void][TestWindow]::PostMessage($pl,0x231,0,0)
+            [void][TestWindow]::SetWindowPos($pl,[IntPtr]::Zero,($b[2]+6),$b[1],0,0,21)
+            [void][TestWindow]::PostMessage($pl,0x232,0,0)
+            [void](Wait-For { (Get-Box $pl)[0] -eq (Get-Box $main)[2] } 'right dock before restart')
         }
         [void][TestWindow]::PostMessage($main,0x10,0,0)
         if (!$process.WaitForExit(3000) -or $process.ExitCode) { throw "Failed to exit during playback (playlist open = $playlistOpen)." }
@@ -633,8 +659,14 @@ try {
     }
     $pl = Wait-Window 'HassAmp Playlist'
     Check-Size $pl 550 406
+    $b = Get-Box $main
+    if ((Get-Box $pl)[0] -ne $b[2] -or (Get-Box $pl)[1] -ne $b[1]) { throw 'Did not restore side by side docking.' }
+    [void][TestWindow]::PostMessage($pl,0x231,0,0)
+    [void][TestWindow]::SetWindowPos($pl,[IntPtr]::Zero,($b[0]+7),$b[3],0,0,21)
+    [void][TestWindow]::PostMessage($pl,0x232,0,0)
+    [void](Wait-For { (Get-Box $pl)[0] -eq $b[0] } 'docking below the player')
     Invoke-Skin $main 251 62
-    Write-Host 'Verified close and restore with an active playlist during playback'
+    Write-Host 'Verified right dock, close and restore during playback'
 
     Invoke-Skin $main 14 26
     $prefs = Wait-Window 'HassAmp Preferences'
@@ -683,6 +715,11 @@ try {
     Save-View $main paused
     Invoke-Skin $main 50 97
     Wait-Request 'media_play '
+    [void][TestWindow]::PostMessage($main,0x204,2,((106 -shl 16)+90))
+    [void][TestWindow]::PostMessage($main,0x205,0,((106 -shl 16)+90))
+    $visualMenu = Wait-Window 'HassAmp Menu'
+    Save-View $visualMenu visualmenu
+    Invoke-Skin $visualMenu 35 9
     Invoke-Skin $main 141 62
     Invoke-Skin $main 190 75
     if ([IO.File]::ReadAllText((Join-Path $work 'requests')) -match '/(volume_set|media_seek) ') {
@@ -714,8 +751,24 @@ try {
     Invoke-Skin $pl 166 178
     Wait-Request 'player_queues/items'
     Save-View $pl queue
-    Resize-Library 268 195 268 108
-    Check-Size $pl 550 232
+    Invoke-Skin $main 251 62
+    Invoke-Skin $main 251 62
+    $pl = Wait-Window 'HassAmp Playlist'
+    Start-Sleep -Milliseconds 300
+    Save-View $pl restoredqueue
+    [void][TestWindow]::PostMessage($main,0x100,74,0)
+    [void][TestWindow]::PostMessage($main,0x101,74,0)
+    $jump = Wait-Window 'Jump to File'
+    $bounds = Get-Box $jump
+    $scale = ($bounds[2]-$bounds[0])/370.0
+    $edit = Get-ChildControl $jump (20*$scale/2) (38*$scale/2)
+    [void][TestWindow]::SendMessage($edit,12,0,'prodigy nar')
+    Save-View $jump jump
+    [void][TestWindow]::PostMessage($edit,0x100,13,0)
+    Wait-Request 'player_queues/play_index q4'
+    Write-Host 'Verified Jump to File filtering and queue selection'
+    Resize-Library 268 195 268 79
+    Check-Size $pl 550 174
     Wait-Request 'subscribe media_player.study'
     if ([IO.File]::ReadAllText((Join-Path $work 'requests')) -match 'read study') { throw 'Polled while subscribed.' }
     $started = [Environment]::TickCount64
@@ -735,15 +788,15 @@ try {
     [void](Wait-Window 'Breathe')
     [void](Wait-For { ([IO.File]::ReadAllLines($requests) -match 'subscribe media_player.study').Count -gt $connections } 'player reconnect' 130)
     Write-Host 'Verified fallback playback and automatic reconnection'
-    Resize-Library 268 108 268 195
+    Resize-Library 268 79 268 195
     Check-Size $pl 550 406
-    Invoke-Skin $pl 50 63 -Double
+    Invoke-Skin $pl 50 50 -Double
     Wait-Request 'player_queues/play_index q3'
     Invoke-Skin $pl 203 190
     Save-View $pl remaining
     Invoke-Skin $pl 203 190
     $menu = Open-SkinMenu $pl 53 181
-    Invoke-Skin $menu 45 8
+    Invoke-Skin $menu 14 63
     Wait-Request 'player_queues/delete_item  q3'
     Invoke-Skin $pl 166 178
     Save-View @($main,$pl) dock
@@ -762,6 +815,14 @@ try {
     [void][TestWindow]::SetWindowPos($main,[IntPtr]::Zero,$before[0],$before[1],0,0,21)
     $b = Get-Box $main
     $top = (Get-Box $eq)[3]
+    [void][TestWindow]::PostMessage($pl,0x231,0,0)
+    [void][TestWindow]::SetWindowPos($pl,[IntPtr]::Zero,($b[2]+8),($b[1]+3),0,0,21)
+    [void][TestWindow]::PostMessage($pl,0x232,0,0)
+    [void](Wait-For { (Get-Box $pl)[0] -eq (Get-Box $main)[2] -and (Get-Box $pl)[1] -eq (Get-Box $main)[1] } 'snapping to the right')
+    [void][TestWindow]::SetWindowPos($main,[IntPtr]::Zero,($b[0]+12),($b[1]+15),0,0,21)
+    [void](Wait-For { (Get-Box $pl)[0] -eq $b[2]+12 -and (Get-Box $pl)[1] -eq $b[1]+15 } 'moving the right dock')
+    [void][TestWindow]::SetWindowPos($main,[IntPtr]::Zero,$b[0],$b[1],0,0,21)
+    Write-Host 'Verified side by side docking and group movement'
     [void][TestWindow]::PostMessage($pl,0x231,0,0)
     [void][TestWindow]::SetWindowPos($pl,[IntPtr]::Zero,($b[0]+70),$top,0,0,21)
     [void][TestWindow]::PostMessage($pl,0x232,0,0)
@@ -804,7 +865,7 @@ try {
         throw 'Mini play started the highlighted library selection.'
     }
     $menu = Open-SkinMenu $pl 23 240
-    Invoke-Skin $menu 40 9
+    Invoke-Skin $menu 14 45
     Wait-Request 'enqueue":"add"'
     Invoke-Skin $pl 50 51 -Double
     Wait-Request 'enqueue":"play"'
@@ -857,11 +918,11 @@ try {
     Wait-Request 'volume_mute'
     Write-Host 'Verified EQ player selection, volume, mute and WindowShade'
     $menu = Open-SkinMenu $eq 110 57
-    Invoke-Skin $menu 34 21
+    Invoke-Skin $menu 34 25
     Wait-Request 'select_source'
     Write-Host 'Verified input selection'
     $menu = Open-SkinMenu $eq 240 24
-    Invoke-Skin $menu 34 21
+    Invoke-Skin $menu 34 25
     Wait-Request 'select_sound_mode'
     Write-Host 'Verified sound mode selection'
     Invoke-Skin $main 248 7
@@ -869,15 +930,29 @@ try {
     [void][TestWindow]::ShowWindow($main,9)
     [void](Wait-For { [TestWindow]::IsWindowVisible($pl) -and [TestWindow]::IsWindowVisible($eq) } 'restore')
     Invoke-Skin $eq 268 7
+    [IO.File]::WriteAllText((Join-Path $work 'dsp'), 'available')
+    Invoke-Skin $main 225 63
+    $eq = Wait-Window 'HassAmp Sound Controls'
+    Start-Sleep -Milliseconds 400
+    Invoke-Skin $eq 26 24
+    Wait-Request 'DSP True 10 0'
+    $menu = Open-SkinMenu $eq 239 24
+    Save-View $menu presets
+    $rect = Get-Box $menu
+    Invoke-Skin $menu 35 ([int](($rect[3]-$rect[1])*3/16))
+    Wait-Request 'DSP True 10 4'
+    Save-View $eq graphic
+    Invoke-Skin $eq 268 7
+    Write-Host 'Verified graphic equalizer and preset changes'
     Invoke-Skin $pl 268 7
     $menu = Open-SkinMenu $main 10 7
     Save-View $menu menu
     $menuBounds = Get-Box $menu
-    $autoplayY = [int](($menuBounds[3] - $menuBounds[1]) * 0.159)
+    $autoplayY = [int](($menuBounds[3] - $menuBounds[1]) * 0.18)
     Invoke-Skin $menu 44 $autoplayY
     Wait-Request 'autoplay False'
     $menu = Open-SkinMenu $main 10 7
-    Invoke-Skin $menu 44 24
+    Invoke-Skin $menu 44 26
     $prefs = Wait-Window 'HassAmp Preferences'
     Save-View $prefs settings
     Invoke-Preference 67 55 -Select

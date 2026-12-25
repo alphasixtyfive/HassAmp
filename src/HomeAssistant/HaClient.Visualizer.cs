@@ -9,6 +9,7 @@ public sealed record QueueInfo(string Id, string? ContentId, bool? Autoplay, boo
     int? Number, int? Count, int? BitRate, int? SampleRate, int? Channels, string? ItemId = null)
 {
     public string? Codec { get; init; }
+    public Uri? RadioStream { get; init; }
     public bool VariableBitRate => BitRate is null && Codec == "FLAC";
 }
 
@@ -56,8 +57,28 @@ public sealed partial class HaClient
             NumberProperty(queue, "items"), rate, NumberProperty(format, "sample_rate"),
             NumberProperty(format, "channels"), StringProperty(item, "queue_item_id"))
         {
-            Codec = StringProperty(format, "content_type")?.ToUpperInvariant()
+            Codec = StringProperty(format, "content_type")?.ToUpperInvariant(),
+            RadioStream = RadioStation(track)
         };
+    }
+
+    private static Uri? RadioStation(JsonElement track)
+    {
+        if (StringProperty(track, "media_type") != "radio" ||
+            !track.TryGetProperty("provider_mappings", out var mappings) || mappings.ValueKind != JsonValueKind.Array)
+            return null;
+        foreach (var source in mappings.EnumerateArray())
+        {
+            if (StringProperty(source, "provider_domain") == "builtin" &&
+                Uri.TryCreate(StringProperty(source, "item_id"), UriKind.Absolute, out var uri) &&
+                uri.Scheme is "http" or "https" && uri.HostNameType == UriHostNameType.Dns &&
+                uri.Host.Contains('.') && !uri.IsLoopback && uri.UserInfo.Length == 0 &&
+                !uri.Host.EndsWith(".local", StringComparison.Ordinal) && !uri.Host.EndsWith(".lan", StringComparison.Ordinal) &&
+                !uri.Host.EndsWith(".home.arpa", StringComparison.Ordinal) &&
+                uri.Query.Length == 0 && uri.Fragment.Length == 0)
+                return uri;
+        }
+        return null;
     }
 
     public async Task SetAutoplayAsync(string queueId, bool enabled, CancellationToken ct)

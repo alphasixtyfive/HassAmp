@@ -37,6 +37,8 @@ internal sealed partial class PlayerForm : ClassicWindow
     public PlayerForm(Profile profile, ProfileStore store, ClassicSkin skin, bool firstRun) : base(profile.Zoom, 116)
     {
         _profile = profile;
+        ConfigureVisualizer();
+        UpdateTray();
         _store = store;
         _skin = skin;
         _display = new(skin, _surface.Pixels);
@@ -66,7 +68,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             _animation.Interval = _waveform != null ? 30 : Marquee ? 45 : 200;
             if (_waveform != null)
             {
-                _analyzer.Update(_waveform.Read());
+                _analyzer.Update(ReadVisualizerFrame());
                 _library?.UpdateMeter();
             }
             if (_statusUntil > 0 && Environment.TickCount64 >= _statusUntil) _statusUntil = 0;
@@ -74,6 +76,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             Invalidate();
         };
         LocationChanged += (_, _) => DockWindows();
+        Resize += (_, _) => UpdateVisualizer();
     }
 
     // Three skin pixels of padding inside the black title well, including during scrolling.
@@ -83,17 +86,27 @@ internal sealed partial class PlayerForm : ClassicWindow
     public string VisualizerStatus => _profile.Visualization == 2 ? "Visualization is off." :
         Playback?.MusicAssistantQueueId == null ? "Live visualization needs a Music Assistant queue." :
         _waveform == null ? "Play music in the selected room to see the live spectrum or waveform." :
+        _radio != null ? _radio.Error ?? "Silent radio stream on this PC. Timing may differ from the speaker." :
+        Playback?.IsLiveRadio == true && _profile.RadioMeter && ActiveQueue?.RadioStream == null && !_analyzer.HasFrame
+            ? "No waveform or public station URL for this stream." :
         _waveform.Error ?? (_analyzer.HasFrame ? "Live audio from Music Assistant." :
             "Waiting for audio. Enable MilkDrop Visualizer in Music Assistant if needed.");
 
     private void UpdateVisualizer()
     {
-        var queue = _profile.Visualization != 2 && Playback is { State: "playing", IsMuted: not true }
+        var queue = WindowState != FormWindowState.Minimized && _profile.Visualization != 2 && Playback is { State: "playing", IsMuted: not true }
             ? Playback.MusicAssistantQueueId : null;
         if (string.IsNullOrWhiteSpace(queue)) queue = null;
+        var station = queue != null && _profile.RadioMeter && Playback?.IsLiveRadio == true
+            ? ActiveQueue?.RadioStream : null;
+        if (_station != station || _waveform?.QueueId != queue)
+        {
+            StopRadio();
+            _station = station;
+            _analyzer.Update(null);
+        }
         if (_waveform?.QueueId == queue) return;
         _waveform?.Dispose();
-        _analyzer.Update(null);
         _waveform = queue == null ? null : new PlaybackWaveform(Client, queue);
         _library?.UpdateMeter();
     }
@@ -179,7 +192,7 @@ internal sealed partial class PlayerForm : ClassicWindow
         SetTitle(state == null ? missing : TrackTitle(state));
         UpdateVisualizer();
         _library?.SyncPlayback();
-        _audio?.Invalidate();
+        _audio?.SyncPlayback();
         Invalidate();
     }
 
@@ -192,7 +205,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             !title.StartsWith(state.Artist.Trim() + " - ", StringComparison.OrdinalIgnoreCase))
             title = state.Artist.Trim() + " - " + title;
         if (state.Duration is double duration) title += $" ({TimeText(duration)})";
-        return ActiveQueue?.Recommended == true ? title + " [Autoplay]" : title;
+        return ActiveQueue?.Number is > 0 && !state.IsLiveRadio ? $"{ActiveQueue.Number}. {title}" : title;
     }
 
     private static string TimeText(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
@@ -203,6 +216,7 @@ internal sealed partial class PlayerForm : ClassicWindow
         _title = title;
         _titleAt = Environment.TickCount64;
         Text = $"{title} - HassAmp";
+        UpdateTray();
     }
 
     public void ShowStatus(string message)
@@ -289,6 +303,8 @@ internal sealed partial class PlayerForm : ClassicWindow
     {
         if (profile.Visualization != _profile.Visualization) _library?.UpdateMeter();
         _profile = profile;
+        ConfigureVisualizer();
+        UpdateTray();
         UpdateVisualizer();
         _library?.Invalidate();
         TopMost = profile.AlwaysOnTop;
@@ -302,6 +318,8 @@ internal sealed partial class PlayerForm : ClassicWindow
         var release = disposing && !IsDisposed;
         if (release)
         {
+            StopRadio();
+            _tray?.Dispose();
             _fallback.Dispose();
             _animation.Dispose();
             _waveform?.Dispose();

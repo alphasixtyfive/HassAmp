@@ -14,6 +14,7 @@ internal sealed partial class PlayerForm
         menu.Items.Add(new ToolStripSeparator());
         menu.Add("Music library\tAlt+E", () => RunAction("Library"), _library != null);
         menu.Add("Sound controls\tAlt+G", () => RunAction("Options"), _audio != null);
+        menu.Add("Jump to file...\tJ", JumpToTrack, enabled: ActiveQueue != null || _library?.PlayableItems.Count > 0);
         AddAutoplayOption(menu);
         menu.Add("WindowShade\tCtrl+W", () => RunAction("Shade"), _shade);
         menu.Add("Always on top\tCtrl+T", () => RunAction("Top"), TopMost);
@@ -64,6 +65,7 @@ internal sealed partial class PlayerForm
         var reconnect = _profile.Server != result.Server || _profile.Token != result.Token || EntityId != result.EntityId;
         if (!reconnect && result.Zoom == Zoom && !reloadSkin && _profile.View == result.View)
         {
+            if (!result.ShowLibrary && _library != null) result = result with { Playlist = _library.Position };
             Save(result);
             if (!result.ShowLibrary) _library?.Close();
             else if (_library == null) OpenLibrary();
@@ -90,6 +92,7 @@ internal sealed partial class PlayerForm
             _connection = new();
             Client.Dispose();
             Client = new(result.Server, result.Token);
+            result = result with { Playlist = null };
             Playback = null;
             RefreshQueue();
             _refreshing = _sendingVolume = false;
@@ -108,12 +111,15 @@ internal sealed partial class PlayerForm
     private void ApplyLayout(Profile profile, bool reconnect = false)
     {
         var layout = CurrentLayout();
+        if (!reconnect && !profile.ShowLibrary && _library != null)
+            profile = profile with { Playlist = _library.Position };
         if (reconnect || !profile.ShowLibrary)
         {
             _library?.Dispose();
             _library = null;
         }
         _audio?.Close();
+        if (profile.Zoom != Zoom) _titleAt = Environment.TickCount64;
         Save(profile);
         SetSize(profile.Zoom, _shade ? 14 : 116);
         _library?.ApplyAppearance(_skin, profile.Zoom);
@@ -141,12 +147,12 @@ internal sealed partial class PlayerForm
     private WindowLayout CurrentLayout() => new(
         WindowState == FormWindowState.Normal ? Location : RestoreBounds.Location, _shade,
         _audio == null ? null : new(_audioDocked ? null : _audio.Location, _audio.Shaded),
-        _library == null ? null : new(_libraryDocked ? null : _library.Location, _library.Shaded));
+        _library == null ? null : new(_libraryDocked ? null : _library.Location, _library.Shaded, _libraryRight));
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
-        if (!SignedOut && !e.Cancel) Save(_profile with { Layout = CurrentLayout() });
+        if (!SignedOut && !e.Cancel) Save(_profile with { Layout = CurrentLayout(), Playlist = _library?.Position ?? _profile.Playlist });
     }
 
     private void OpenLibrary(PanelLayout? layout = null)
@@ -155,18 +161,26 @@ internal sealed partial class PlayerForm
         var library = new LibraryForm(this, _skin, Zoom) { StartPosition = FormStartPosition.Manual };
         _library = library;
         _libraryDocked = layout?.Detached == null;
-        if (layout?.Detached is Point position) library.Location = position;
+        if (layout != null) _libraryRight = layout.Right;
+        if (layout?.Detached is Point position)
+        {
+            library.Location = position;
+            _libraryRight = Near(position, new Point(Right, Top));
+            _libraryDocked = _libraryRight;
+        }
         if (layout?.Shaded == true) library.ToggleShade();
         library.ResizeEnd += (_, _) =>
         {
-            _libraryDocked = NearDock(library, LibraryTop);
-            DockWindows();
+            var dock = LibrarySnap(library.Location);
+            _libraryDocked = dock.HasValue;
+            _libraryRight = dock?.X == Right;
+            if (_libraryDocked) FitWindows();
         };
         library.FormClosed += (_, e) =>
         {
             _library = null;
             if (e.CloseReason == CloseReason.UserClosing && _profile.ShowLibrary)
-                Save(_profile with { ShowLibrary = false });
+                Save(_profile with { ShowLibrary = false, Playlist = library.Position });
             Invalidate();
         };
         if (!_profile.ShowLibrary) Save(_profile with { ShowLibrary = true });
@@ -184,7 +198,7 @@ internal sealed partial class PlayerForm
         if (layout?.Shaded == true) audio.ToggleShade();
         audio.ResizeEnd += (_, _) =>
         {
-            _audioDocked = NearDock(audio, Bottom);
+            _audioDocked = Near(audio.Location, new Point(Left, Bottom));
             DockWindows();
         };
         audio.FormClosed += (_, _) =>
@@ -199,18 +213,32 @@ internal sealed partial class PlayerForm
         Invalidate();
     }
 
-    private bool _libraryDocked, _audioDocked;
-    private int LibraryTop => Bottom + (_audioDocked ? _audio?.Height ?? 0 : 0);
-    private int GroupWidth => _libraryDocked && _library != null ? Math.Max(Width, _library.Width) : Width;
-    private int GroupHeight => LibraryTop - Top + (_libraryDocked ? _library?.Height ?? 0 : 0);
+    private bool _libraryDocked, _libraryRight, _audioDocked;
+    private int StackHeight => Height + (_audioDocked ? _audio?.Height ?? 0 : 0);
+    private int DockedWidth => _libraryDocked ? _library?.Width ?? 0 : 0;
+    private int DockedHeight => _libraryDocked ? _library?.Height ?? 0 : 0;
+    private int GroupWidth => _libraryRight ? Width + DockedWidth : Math.Max(Width, DockedWidth);
+    private int GroupHeight => _libraryRight ? Math.Max(StackHeight, DockedHeight) : StackHeight + DockedHeight;
 
-    private bool NearDock(Form panel, int top) =>
-        Math.Abs(panel.Left - Left) < 12 * Zoom && Math.Abs(panel.Top - top) < 12 * Zoom;
+    private bool Near(Point at, Point target) =>
+        Math.Abs(at.X - target.X) < 12 * Zoom && Math.Abs(at.Y - target.Y) < 12 * Zoom;
+
+    public Point? LibrarySnap(Point at)
+    {
+        if (ModifierKeys.HasFlag(Keys.Shift)) return null;
+        var right = new Point(Right, Top);
+        var below = new Point(Left, Top + StackHeight);
+        return Near(at, right) ? right : Near(at, below) ? below : null;
+    }
 
     private void FitWindows()
     {
         var area = Screen.FromControl(this).WorkingArea;
-        if (_libraryDocked) _library?.FitIn(area.Width, area.Height - (LibraryTop - Top));
+        if (_libraryDocked && _library != null)
+        {
+            if (_libraryRight && area.Width < 2 * Width) _libraryRight = false;
+            _library.FitIn(area.Width - (_libraryRight ? Width : 0), area.Height - (_libraryRight ? 0 : StackHeight));
+        }
         if (!_libraryDocked && _library != null)
         {
             var screen = Screen.FromRectangle(_library.Bounds).WorkingArea;
@@ -231,7 +259,8 @@ internal sealed partial class PlayerForm
     {
         if (WindowState == FormWindowState.Minimized) return;
         if (_audioDocked && _audio != null) _audio.Location = new Point(Left, Bottom);
-        if (_libraryDocked && _library != null) _library.Location = new Point(Left, LibraryTop);
+        if (_libraryDocked && _library != null)
+            _library.Location = _libraryRight ? new Point(Right, Top) : new Point(Left, Top + StackHeight);
     }
 
     protected override void OnResize(EventArgs e)

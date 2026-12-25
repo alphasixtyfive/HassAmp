@@ -18,6 +18,21 @@ public sealed class VisualizerTests
         Assert.Equal(found ? addon : null, HaClient.FindMusicAssistant(panels));
     }
 
+    [Theory]
+    [InlineData("radio", "https://fm.example.org/stream", true)]
+    [InlineData("track", "https://fm.example.org/stream", false)]
+    [InlineData("radio", "https://fm.example.org/stream?key=123", false)]
+    [InlineData("radio", "file:///music.mp3", false)]
+    [InlineData("radio", "http://127.0.0.1/music", false)]
+    [InlineData("radio", "http://music.local/music", false)]
+    [InlineData("radio", "https://user@fm.example.org/music", false)]
+    public void OnlyUsesDirectRadioStreams(string type, string url, bool allowed)
+    {
+        var media = new { media_type = type, provider_mappings = new[] { new { provider_domain = "builtin", item_id = url } } };
+        var queue = JsonSerializer.SerializeToElement(new { queue_id = "test", active = true, current_item = new { media_item = media } });
+        Assert.Equal(allowed ? url : null, HaClient.ReadQueueInfo(queue, "test")!.RadioStream?.AbsoluteUri);
+    }
+
     [Fact]
     public void ReadsTheSelectedQueueFormatAndRecommendation()
     {
@@ -124,6 +139,93 @@ public sealed class VisualizerTests
         analyzer.Update(null);
         Assert.False(analyzer.HasFrame);
         Assert.All(analyzer.Levels.Concat(analyzer.Wave).Concat(analyzer.Peaks), n => Assert.Equal(0, n));
+    }
+
+    [Fact]
+    public void ThinBandsResolveTonesWithinOneThickBandWithoutChangingTheWave()
+    {
+        var lower = new SpectrumAnalyzer();
+        var upper = new SpectrumAnalyzer();
+        lower.Update(Tone(290, 80));
+        upper.Update(Tone(370, 80));
+        Assert.Equal(17, Array.IndexOf(lower.Levels, lower.Levels.Max()));
+        Assert.Equal(17, Array.IndexOf(upper.Levels, upper.Levels.Max()));
+        var wave = lower.Wave.ToArray();
+
+        lower.Configure(true, true, 2, 2);
+        upper.Configure(true, true, 2, 2);
+        Assert.Equal(75, lower.Levels.Length);
+        Assert.True(Array.IndexOf(lower.Levels, lower.Levels.Max()) < Array.IndexOf(upper.Levels, upper.Levels.Max()));
+        Assert.Equal(wave, lower.Wave);
+        lower.Configure(false, true, 2, 2);
+        Assert.Equal(19, lower.Levels.Length);
+        Assert.Equal(17, Array.IndexOf(lower.Levels, lower.Levels.Max()));
+    }
+
+    [Theory]
+    [InlineData(false, 19)]
+    [InlineData(false, 18)]
+    [InlineData(false, 13)]
+    [InlineData(true, 75)]
+    [InlineData(true, 71)]
+    [InlineData(true, 38)]
+    public void EachDisplayIncludesTheTopFrequencyBand(bool thin, int columns)
+    {
+        var analyzer = new SpectrumAnalyzer();
+        analyzer.Configure(thin, true, 2, 2);
+        analyzer.Update(Tone(510, 80));
+        var last = analyzer.Band(columns - 1, columns);
+        Assert.True(last.Level >= 14);
+        Assert.Equal(last.Level, last.Peak);
+        Assert.Equal(0, analyzer.Band(0, columns).Level);
+    }
+
+    [Fact]
+    public void EachSpeedChangesOnlyItsOwnFalloff()
+    {
+        static (double Level, double Peak) Falling(int bars, int peaks)
+        {
+            var analyzer = new SpectrumAnalyzer();
+            analyzer.Configure(false, true, bars, peaks);
+            analyzer.Update(Tone(8, 80));
+            analyzer.Update(Tone(8, 0));
+            analyzer.Update(Tone(8, 0));
+            return analyzer.Band(5, 19);
+        }
+
+        for (var speed = 1; speed <= 4; speed++)
+        {
+            var a = Falling(speed - 1, 2);
+            var b = Falling(speed, 2);
+            Assert.True(a.Level > b.Level);
+            Assert.Equal(a.Peak, b.Peak);
+            var c = Falling(2, speed - 1);
+            var d = Falling(2, speed);
+            Assert.Equal(c.Level, d.Level);
+            Assert.True(c.Peak > d.Peak);
+        }
+    }
+
+    [Fact]
+    public void PeakFallAcceleratesOncePerNewFrameAndTogglingClearsOldPeaks()
+    {
+        var analyzer = new SpectrumAnalyzer();
+        analyzer.Update(Tone(8, 80));
+        var start = analyzer.Peaks[5];
+        var silence = Tone(8, 0);
+        analyzer.Update(silence);
+        var first = analyzer.Peaks[5];
+        analyzer.Update(silence);
+        Assert.Equal(first, analyzer.Peaks[5]);
+        analyzer.Update(Tone(8, 0));
+        Assert.True(first - analyzer.Peaks[5] > start - first);
+
+        analyzer.Configure(false, false, 2, 2);
+        analyzer.Update(Tone(8, 0));
+        Assert.All(analyzer.Peaks, peak => Assert.Equal(0, peak));
+        analyzer.Configure(false, true, 2, 2);
+        Assert.Equal(analyzer.Levels, analyzer.Peaks);
+        Assert.True(analyzer.Peaks[5] < first);
     }
 
     private static byte[] Tone(int bin, int amplitude) => Enumerable.Range(0, 1024)

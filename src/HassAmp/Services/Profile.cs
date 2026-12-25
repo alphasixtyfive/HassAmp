@@ -7,7 +7,8 @@ namespace HassAmp.Services;
 
 internal enum PlayerView { Classic = 2, Custom = 3 }
 
-internal sealed record PanelLayout(Point? Detached, bool Shaded);
+internal sealed record PlaylistPosition(bool Queue, int First, int Selection, string? Playing, MediaBrowseItem? Folder = null);
+internal sealed record PanelLayout(Point? Detached, bool Shaded, bool Right = false);
 internal sealed record WindowLayout(Point Main, bool Shaded, PanelLayout? Audio, PanelLayout? Library);
 
 internal sealed record Profile(Uri Server, string Token, string EntityId, PlayerView View = PlayerView.Classic, int Zoom = 2)
@@ -16,6 +17,13 @@ internal sealed record Profile(Uri Server, string Token, string EntityId, Player
     public bool AlwaysOnTop { get; init; }
     public bool Remaining { get; init; }
     public bool ScrollTitle { get; init; } = true;
+    public bool TrayIcon { get; init; }
+    public bool ThinBands { get; init; }
+    public bool ShowPeaks { get; init; } = true;
+    public int AnalyzerSpeed { get; init; } = 2;
+    public int PeakSpeed { get; init; } = 2;
+    public bool RadioMeter { get; init; } = true;
+    public PlaylistPosition? Playlist { get; init; }
     public int Visualization { get; init; }
     public WindowLayout? Layout { get; init; }
     public bool ShowLibrary { get; init; }
@@ -45,7 +53,9 @@ internal sealed class ProfileStore(string directory)
             {
                 View = profile.View == PlayerView.Custom ? PlayerView.Custom : PlayerView.Classic,
                 Zoom = Math.Clamp(profile.Zoom, 1, 3),
-                Visualization = Math.Clamp(profile.Visualization, 0, 2)
+                Visualization = Math.Clamp(profile.Visualization, 0, 2),
+                AnalyzerSpeed = Math.Clamp(profile.AnalyzerSpeed, 0, 4),
+                PeakSpeed = Math.Clamp(profile.PeakSpeed, 0, 4)
             };
         }
         finally { CryptographicOperations.ZeroMemory(plain); }

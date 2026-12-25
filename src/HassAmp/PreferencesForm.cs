@@ -72,13 +72,16 @@ internal sealed class PreferencesForm : PreferencesWindow
         Radio(size, "Zoom2", "&Double", 104, 21, 80, Settings.Zoom == 2, () => SetZoom(2));
         Radio(size, "Zoom3", "&Triple", 197, 21, 84, Settings.Zoom == 3, () => SetZoom(3));
 
-        var options = Group("Window options", 165, 92);
+        var options = Group("Window options", 165, 114);
         Check(options, "AlwaysOnTop", "&Always on top", 17, Settings.AlwaysOnTop,
             value => _player.Configure(Settings with { AlwaysOnTop = value }));
         Check(options, "ScrollTitle", "Scroll &song titles", 39, Settings.ScrollTitle,
             value => _player.Configure(Settings with { ScrollTitle = value }));
         Check(options, "ShowLibrary", "Show &playlist window", 61, Settings.ShowLibrary,
             value => _player.Configure(Settings with { ShowLibrary = value }));
+
+        Check(options, "TrayIcon", "Show an icon in the system &tray", 83, Settings.TrayIcon,
+            value => _player.Configure(Settings with { TrayIcon = value }));
 
         void SetZoom(int zoom) => _player.Configure(Settings with { Zoom = zoom });
 
@@ -102,7 +105,9 @@ internal sealed class PreferencesForm : PreferencesWindow
         Radio(mode, "Bars", "&Spectrum analyzer", 12, 18, 260, Settings.Visualization == 0, () => Visual(0));
         Radio(mode, "Wave", "&Oscilloscope", 12, 41, 260, Settings.Visualization == 1, () => Visual(1));
         Radio(mode, "Off", "O&ff", 12, 64, 260, Settings.Visualization == 2, () => Visual(2));
-        var status = Label(_page, _player.VisualizerStatus, 4, 229, 286, 45);
+        Check(_page, "RadioMeter", "Open a silent stream for &radio bars", 222, Settings.RadioMeter,
+            value => _player.Configure(Settings with { RadioMeter = value }));
+        var status = Label(_page, _player.VisualizerStatus, 4, 245, 288, 38);
         var refresh = new System.Windows.Forms.Timer { Interval = 500 };
         refresh.Tick += (_, _) => status.Text = _player.VisualizerStatus;
         status.Disposed += (_, _) => refresh.Dispose();

@@ -12,10 +12,16 @@ Choose **Standalone** to get everything in one ZIP. If you already have the
 Enter your Home Assistant URL and a long-lived access token, then pick a
 player. The music plays in that room.
 
-**PL** opens the library. Press **Ctrl+Q** there to see the Music Assistant queue.
-**EQ** brings up the speaker controls. **Ctrl+P** opens Preferences.
+**PL** opens the library. Press **Ctrl+Q** to see the Music Assistant queue
+or **J** to jump to a song. Drag the playlist to the right edge of the
+player to snap them together.
+
+**EQ** opens the equalizer on supported Music Assistant players.
+Right click it for speaker controls. **Ctrl+P** opens Preferences.
 
 For the bouncing bars, enable **MilkDrop Visualizer** in Music Assistant.
+If a public MP3 station has no waveform, HassAmp can read the same stream
+silently on your PC. Switch this off in **Preferences → Playback**.
 
 ## Build
 

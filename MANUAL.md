@@ -16,7 +16,7 @@ square corners. Audio plays on the Home Assistant device you select.
    access token. Paste it into HassAmp and click **Find players**.
 4. Choose a room and click **Use player**. You can filter by name or entity ID.
 
-Click the lightning bolt, song title or player name in EQ to switch players.
+Click the lightning bolt or song title to switch players.
 The picker opens on your current player. **Only show available** hides
 players with an unknown or unavailable state. Idle and powered-off players
 remain selectable. **Use player** remembers the filter. Use the arrow keys
@@ -31,7 +31,8 @@ removing the saved connection. To revoke the token, remove it in Home Assistant.
 Press **Ctrl+P** to open the classic preferences dialog. Select a category
 in the tree at the left. Changes take effect immediately. Use **Close** or
 Escape to return to the player. Windows scales this dialog independently
-of the player artwork.
+of the player artwork. Turn on the system tray icon under **General Preferences**
+for playback controls on right click. Double click the icon to restore the player.
 
 ## Player
 
@@ -53,21 +54,32 @@ three seconds until the connection is back.
 | Playback display | Cycle bars, waveform and off, or power on an idle device marked POWER ON |
 | O, A, I, D, V at left | Preferences, always on top, player picker, double size, visualization |
 | Ctrl+P, Ctrl+T, Ctrl+D | Preferences, always on top, double size |
-| EQ or Alt+G | Open sound controls |
+| EQ or Alt+G | Open the equalizer or speaker controls |
+| J | Find a song in the queue or current folder and jump to it |
 | PL or Alt+E | Show or hide the music library |
 | Eject or L | Open the music library |
 
 Drag the player to move the windows together. Hold Shift to ignore screen edges.
-Drag a panel away by its title bar to detach it, or back under the player to dock it.
+Drag a panel away by its title bar to detach it. Dock the playlist below
+the stack or line it up with the top right corner of the player. It moves
+with the main window. Hold Shift while dragging to skip snapping.
 Minimize and restore the group from the main window and taskbar. The small
 square on each title bar rolls that window up separately. Ctrl+W rolls up
 the active window. HassAmp restores open panels, positions and WindowShade
 settings the next time it starts.
 
-The selected player determines available actions. EQ uses the original preamp
-fader for volume. Click **ON** for power, **MUTE** to silence the speaker,
-**INPUT** to change its source or **PRESETS** to choose a sound mode. Home Assistant does not supply
-a standard ten-band equalizer or balance control.
+## Equalizer
+
+On a compatible Music Assistant player, **EQ** opens the ten band equalizer.
+**ON** switches processing on or off. Drag a slider to change its gain.
+**AUTO** lowers the preamp to compensate for the largest boost.
+**PRESETS** offers Flat, Rock, Pop and Voice. These settings are saved
+to the room in Music Assistant. Some changes can briefly interrupt playback.
+
+Right click the equalizer to switch to **Sound controls**. HassAmp uses this
+view for grouped speakers, custom DSP setups and players without compatible
+equalizer controls. The fader adjusts volume. Use **ON** for power, **MUTE**
+to silence the speaker, **INPUT** to change source or **PRESETS** for sound modes.
 
 ## Live visualization
 
@@ -75,12 +87,18 @@ For the Music Assistant app in Home Assistant, enable **MilkDrop Visualizer**
 in Music Assistant and play a track through its queue. HassAmp uses the
 selected queue's timestamped waveform for the spectrum and oscilloscope.
 The same display appears in WindowShade and the wide playlist. Click the
-display to cycle modes. **Preferences → Playback** shows the connection status.
+display to cycle modes. Right click it to choose wide or thin bars, turn
+peaks on or off and adjust how fast the bars and peaks fall.
 
-The display clears when paused, muted or disconnected. Players without a
-Music Assistant queue and sources that bypass its decoder have no waveform.
-HassAmp uses the Home Assistant sidebar connection. It does not capture the
-PC microphone, play a second stream or save audio.
+Some stations supply no waveform. After two seconds, HassAmp can open the
+same public MP3 stream silently on this PC. This uses extra bandwidth and
+the bars can be a few seconds out of sync. It needs a direct station URL.
+The station gets a separate connection from your PC without your Home
+Assistant token. HassAmp never uses the microphone or saves audio.
+
+**Preferences → Playback** shows the connection status. Clear **Open a silent
+stream for radio bars** to disable the extra connection. Pausing, muting,
+minimizing the player or switching the display off also stops it.
 
 The kbps, kHz and stereo indicators use the playing track's source format.
 Hover over them for the codec and exact sample rate. The player shows the
@@ -95,14 +113,14 @@ starts it from the beginning on seekable players. The transport's Play
 button still resumes paused playback. Press Backspace or
 click the folder heading to go back. Drag the right or bottom edge to resize one
 dimension, or the lower right grip to resize both. The library remembers
-its size. **Preferences → Playlist → Reset window size** restores the default.
+its size, current folder or queue, and scroll position. **Preferences → Playlist → Reset window size** restores the default.
 
 Click the upper counter in the footer or press Ctrl+Q to switch between
 the library and the selected room's playing queue. In the queue the counter
 shows the selected track's duration and total time of the displayed tracks.
 The queue follows the playing row and scrolls it into view. Selecting another
 row or filtering lets you browse without losing your place. Use **SEL →
-Select playing track** to follow again. Double click a queue entry to play
+SEL NOW** to follow again. Double click a queue entry to play
 that exact copy, even when the same track appears twice. The small transport
 buttons control the playing track. Clicking the small clock switches both
 clocks between elapsed and remaining time.
@@ -113,8 +131,8 @@ waveform and off. Press F5 to refresh the current folder and keep your filter.
 
 A blue row is the library selection. White text marks the current song
 when it appears in this folder. Music Assistant may continue with related
-tracks after your choices finish. HassAmp marks these songs with **Autoplay**
-in the title and in the queue. Right click the player and clear **Autoplay recommendations** to stop that behavior for this
+tracks after your choices finish. Hover over the title or queue row to see
+whether Autoplay picked it. Right click the player and clear **Autoplay recommendations** to stop that behavior for this
 queue. Music Assistant removes upcoming recommendations when you do this.
 
 Ctrl+F filters a folder as you type. Press Enter to search the server when
@@ -126,8 +144,8 @@ The footer buttons follow the original playlist artwork.
 | ADD | Add the selection to the queue, play it next or find music |
 | REM | Remove a queue item, clear the filter or go back |
 | SEL | Select the playing track, open a folder or play the selection |
-| MISC | Open Preferences |
-| LIST OPTS | Switch views, change players or refresh |
+| MISC | Open Preferences, change players or jump to a song |
+| LIST OPTS | Refresh, switch views or return to the library root |
 
 Queue controls depend on the selected player's capabilities. Music Assistant
 may protect the current track, the next buffered track and past entries from

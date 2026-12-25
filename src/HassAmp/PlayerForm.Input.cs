@@ -141,6 +141,7 @@ internal sealed partial class PlayerForm
         _pointed = hit;
         Hint(hit switch
         {
+            "Choose" when p.Y is >= 23 and <= 36 && ActiveQueue?.Recommended == true => "Autoplay recommendation",
             "Choose" => "Choose player", "Top" => "Always on top", "Double" => "Double size",
             "Format" => FormatHint(),
             "Visual" => VisualizerStatus, "Time" => "Elapsed / remaining", "Shade" => "WindowShade",
@@ -160,7 +161,12 @@ internal sealed partial class PlayerForm
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Right) { ShowMenu(e.Location); return; }
+        if (e.Button == MouseButtons.Right)
+        {
+            if (Hit(Logical(e.Location)) == "Visual") ShowVisualizerMenu(e.Location);
+            else ShowMenu(e.Location);
+            return;
+        }
         if (e.Button != MouseButtons.Left) return;
         var action = _pressed;
         _pressed = null;
@@ -197,7 +203,7 @@ internal sealed partial class PlayerForm
         {
             Keys.Z => "Previous", Keys.X => "Play", Keys.C or Keys.Space => "Pause",
             Keys.V => "Stop", Keys.B => "Next", Keys.L => "Browse", Keys.M => "Mute",
-            Keys.R => "Repeat", Keys.S => "Shuffle", Keys.Alt | Keys.E => "Library", Keys.Alt | Keys.G => "Options",
+            Keys.J => "Jump", Keys.R => "Repeat", Keys.S => "Shuffle", Keys.Alt | Keys.E => "Library", Keys.Alt | Keys.G => "Options",
             Keys.Control | Keys.P => "Settings", Keys.Control | Keys.F => "Search", Keys.Control | Keys.T => "Top",
             Keys.Control | Keys.D => "Double", Keys.Control | Keys.W => "Shade", Keys.Apps => "Menu",
             _ => null

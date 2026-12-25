@@ -24,6 +24,14 @@ internal sealed partial class LibraryForm : ClassicWindow
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 1000 };
     private Color _normal, _current, _background, _selection;
     private Page? _page;
+    private Services.PlaylistPosition? _restore;
+
+    public IReadOnlyList<MediaBrowseItem> PlayableItems =>
+        _rows.Where(item => _canPlay && item.CanPlay && !item.CanExpand && item.QueueItemId == null).ToArray();
+
+    public Services.PlaylistPosition? Position => _page == null ? _restore :
+        new(_page.QueueId != null, _query.Visible ? 0 : _first, _query.Visible ? 0 : _selected,
+            _playingId, _page.Entry is { } folder ? folder with { Thumbnail = null, TrackDetails = null } : null);
     private MediaBrowseItem[] _rows = [];
     private CancellationTokenSource? _request;
     private string? _message;
@@ -33,6 +41,7 @@ internal sealed partial class LibraryForm : ClassicWindow
     public LibraryForm(PlayerForm player, ClassicSkin skin, int zoom) : base(zoom, DefaultHeight)
     {
         _player = player;
+        _restore = player.Settings.Playlist;
         _skin = skin;
         Text = "HassAmp Playlist";
         ShowInTaskbar = false;
@@ -98,7 +107,7 @@ internal sealed partial class LibraryForm : ClassicWindow
         if (browse != _canBrowse)
         {
             _canBrowse = browse;
-            if (browse && _page is null) Browse(null);
+            if (browse && _page is null) Browse(_restore?.Folder);
         }
         if (changed) Filter();
         if (_page?.QueueId == null) FollowTrack();
@@ -142,6 +151,11 @@ internal sealed partial class LibraryForm : ClassicWindow
         _first = Math.Min(page.First, LastScroll);
         SelectRow(page.Selection);
         FollowTrack(force: !_query.Visible && page.Query == null);
+        if (_restore is not { } saved || saved.Queue != (page.QueueId != null)) return;
+        _restore = null;
+        if (_query.Visible || saved.Playing != _playingId) return;
+        SelectRow(saved.Selection);
+        ScrollTo(saved.First);
     }
 
     private void Visit(Page next, bool refresh)
@@ -165,6 +179,7 @@ internal sealed partial class LibraryForm : ClassicWindow
         {
             _query.Clear();
             _query.Hide();
+            ScrollTo(_first);
             ActiveControl = null;
             Invalidate();
         }
@@ -172,13 +187,23 @@ internal sealed partial class LibraryForm : ClassicWindow
         else if (_canBrowse) Browse(null);
     }
 
-    private void Browse(MediaBrowseItem? entry, bool refresh = false) =>
+    private void Browse(MediaBrowseItem? entry, bool refresh = false)
+    {
+        if (_page != null) _restore = null;
         _ = RunAsync("Loading folder", "Cannot load folder. Press F5", async token =>
         {
-            var folder = await _player.Client.BrowseMediaAsync(_player.EntityId, entry, token);
+            MediaBrowseFolder folder;
+            try { folder = await _player.Client.BrowseMediaAsync(_player.EntityId, entry, token); }
+            catch (Exception) when (!token.IsCancellationRequested && _restore?.Folder != null)
+            {
+                _restore = null;
+                entry = null;
+                folder = await _player.Client.BrowseMediaAsync(_player.EntityId, null, token);
+            }
             token.ThrowIfCancellationRequested();
             Visit(new(entry, folder), refresh);
         });
+    }
 
     public void FocusSearch()
     {
@@ -189,6 +214,7 @@ internal sealed partial class LibraryForm : ClassicWindow
         }
         if (_shade) ToggleShade();
         Activate();
+        _restore = null;
         _query.Show();
         _query.Focus();
         _query.SelectAll();
@@ -268,6 +294,7 @@ internal sealed partial class LibraryForm : ClassicWindow
         catch (Exception)
         {
             if (request.IsCancellationRequested) return;
+            _restore = null;
             _message = _page is null ? failure : null;
             _player.ShowStatus(failure);
         }
@@ -277,7 +304,7 @@ internal sealed partial class LibraryForm : ClassicWindow
             if (!IsDisposed)
             {
                 _query.ReadOnly = false;
-                if (_queueChanged)
+                if (_queueChanged || _restore?.Queue == true && _page != null)
                 {
                     _queueChanged = false;
                     QueueChanged();
@@ -316,7 +343,7 @@ internal sealed partial class LibraryForm : ClassicWindow
         menu.Add("Reset window size", ResetSize);
         menu.Add("Music library", () => Browse(null), enabled: _canBrowse);
         menu.Add("Choose player...", () => _player.RunAction("Choose"));
-        menu.Add("Back\tBackspace", Back, enabled: _history.Count > 0 || _query.Visible);
+        menu.Add("Back\tBackspace", Back, enabled: _history.Count > 0 || _page?.Entry != null || _query.Visible);
         menu.Add("Find...\tCtrl+F", FocusSearch, enabled: _canBrowse);
         menu.Add(_page?.Query == null ? "Refresh folder\tF5" : "Refresh results\tF5", RefreshPage, enabled: _canBrowse);
         menu.Show(this, at);
@@ -330,10 +357,10 @@ internal sealed partial class LibraryForm : ClassicWindow
             case Keys.Control | Keys.F: FocusSearch(); break;
             case Keys.Control | Keys.W: ToggleShade(); break;
             case Keys.F5: RefreshPage(); break;
-            case Keys.Escape when !_query.Visible && _history.Count == 0: Close(); break;
+            case Keys.Escape when !_query.Visible && _history.Count == 0 && _page?.Entry == null: Close(); break;
             case Keys.Escape:
             case Keys.Back when !_query.Focused: Back(); break;
-            case Keys.Enter when _query.Focused: Search(); break;
+            case Keys.Enter when _query.Visible && msg.HWnd == _query.Handle: Search(); break;
             case Keys.Enter: OpenSelection(); break;
             case Keys.Control | Keys.Enter: OpenSelection(true); break;
             case Keys.Home when !_query.Focused: SelectRow(0); break;

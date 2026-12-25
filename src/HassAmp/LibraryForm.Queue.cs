@@ -29,7 +29,12 @@ internal sealed partial class LibraryForm
 
     public void QueueChanged()
     {
-        if (_page?.QueueId == null || _player.ActiveQueue is not { } queue) return;
+        if (_player.ActiveQueue is not { } queue || _page == null) return;
+        if (_page.QueueId == null)
+        {
+            if (_restore?.Queue == true && _request == null && !_query.Visible) OpenQueue();
+            return;
+        }
         if (_request != null) { _queueChanged = true; return; }
 
         // Advancing in an unchanged queue only needs a new highlight and scroll position.
@@ -77,17 +82,15 @@ internal sealed partial class LibraryForm
 
     private void AddMenu()
     {
-        var menu = new ClassicMenu(Zoom);
         if (_page?.QueueId == null && Selected is { CanPlay: true } item &&
             _player.Playback?.Supports(MediaPlayerFeatures.MediaEnqueue) == true)
         {
-            menu.Add("Add to queue", () => Enqueue(item, false));
-            menu.Add("Play next", () => Enqueue(item, true));
-            menu.Items.Add(new ToolStripSeparator());
+            ShowFooterMenu(0,
+                new("ADD SEL", "Add selection to queue", () => Enqueue(item, false)),
+                new("PLAY NEXT", "Play next", () => Enqueue(item, true)),
+                FindAction());
         }
-        menu.Add("Find music...\tCtrl+F", FocusSearch, enabled: _canBrowse);
-        menu.Add("Music library", () => Browse(null), enabled: _canBrowse);
-        ShowFooterMenu(menu, 0);
+        else ShowFooterMenu(0, FindAction(), HomeAction(), PlayerAction());
     }
 
     private void Enqueue(MediaBrowseItem item, bool next) =>
@@ -101,26 +104,55 @@ internal sealed partial class LibraryForm
 
     private void RemoveMenu()
     {
-        var menu = new ClassicMenu(Zoom);
-        if (_page?.QueueId != null && Selected is { QueueItemId: { } id } selected)
-            menu.Add("Remove from queue", () => OpenQueue(refresh: true, remove: id), enabled: !IsCurrent(selected));
-        else if (_player.ActiveQueue != null)
-            menu.Add("View queue...\tCtrl+Q", ToggleQueue);
-        menu.Add("Clear search", Back, enabled: _query.Visible);
-        menu.Add("Back\tBackspace", Back, enabled: _history.Count > 0 && !_query.Visible);
-        ShowFooterMenu(menu, 1);
+        var remove = QueueAction();
+        if (_page?.QueueId is { } queue)
+        {
+            var id = Selected?.QueueItemId;
+            remove = new("REM SEL", "Remove selection from queue",
+                id != null && _player.ActiveQueue?.Id == queue && _player.ActiveQueue.ItemId != id ? Remove : null);
+
+            void Remove()
+            {
+                // The playing item or queue can change while this strip is open.
+                if (_player.ActiveQueue?.Id != queue || _player.ActiveQueue.ItemId == id ||
+                    Selected?.QueueItemId != id) return;
+                OpenQueue(refresh: true, remove: id);
+            }
+        }
+        ShowFooterMenu(1, remove,
+            new("CLR FIND", "Clear search", _query.Visible ? Back : null),
+            new("BACK", "Go back", (_history.Count > 0 || _page?.Entry != null) && !_query.Visible ? Back : null),
+            HomeAction());
     }
 
     private void SelectMenu()
     {
-        var menu = new ClassicMenu(Zoom);
-        var playing = Array.FindIndex(_rows, IsCurrent);
-        menu.Add("Select playing track", () => SelectRow(playing), enabled: playing >= 0);
-        if (Selected?.CanExpand == true) menu.Add("Open folder\tEnter", () => OpenSelection());
-        menu.Add("Play selection\tCtrl+Enter", () => OpenSelection(true), enabled: Selected?.CanPlay == true && _canPlay);
-        ShowFooterMenu(menu, 2);
+        ShowFooterMenu(2,
+            new("SEL NOW", "Select playing track", Array.Exists(_rows, IsCurrent) ? () => FollowTrack(force: true) : null),
+            new("PLAY SEL", "Play selection", Selected?.CanPlay == true && _canPlay ? () => OpenSelection(true) : null),
+            Selected?.CanExpand == true ? new("OPEN DIR", "Open folder", () => OpenSelection()) : FindAction());
     }
 
-    private void ShowFooterMenu(ClassicMenu menu, int index) =>
-        menu.Show(this, new Point(ButtonX(index) * Zoom, (_footer + 8) * Zoom), ToolStripDropDownDirection.AboveRight);
+    private void MiscMenu() => ShowFooterMenu(3,
+        new("MISC OPTS", "Preferences", () => _player.RunAction("Settings")),
+        PlayerAction(),
+        new("JUMP TO", "Jump to track", _player.ActiveQueue != null || PlayableItems.Count > 0 ? _player.JumpToTrack : null));
+
+    private void ListMenu() => ShowFooterMenu(4,
+        new("LOAD LIST", "Refresh list", _canBrowse ? RefreshPage : null),
+        QueueAction(), HomeAction());
+
+    private PlaylistMenu.Item FindAction() => new("FIND", "Find music", _canBrowse ? FocusSearch : null);
+    private PlaylistMenu.Item HomeAction() => new("HOME", "Music library", _canBrowse ? () => Browse(null) : null);
+    private PlaylistMenu.Item PlayerAction() => new("PICK ROOM", "Choose player", () => _player.RunAction("Choose"));
+    private PlaylistMenu.Item QueueAction() => _page?.QueueId != null
+        ? new("BACK LIB", "Return to library", ToggleQueue)
+        : new("VIEW Q", "View playing queue", _player.ActiveQueue != null ? ToggleQueue : null);
+
+    private void ShowFooterMenu(int column, params PlaylistMenu.Item[] items)
+    {
+        Hint(null);
+        var menu = new PlaylistMenu(_skin, Zoom, column, items);
+        menu.Open(this, ButtonX(column), _footer + 8);
+    }
 }

@@ -3,7 +3,7 @@ using HassAmp.HomeAssistant;
 
 namespace HassAmp;
 
-internal sealed class AudioForm : ClassicWindow
+internal sealed partial class AudioForm : ClassicWindow
 {
     private const int Gold = 0xd4a80c;
     private const int White = 0xd4d4d9;
@@ -20,6 +20,7 @@ internal sealed class AudioForm : ClassicWindow
     private int? _volumeGrab;
     private int _lastVolumePosition;
     private string? _pressed, _hover;
+    private int? _hoverBand;
 
     public AudioForm(PlayerForm player, ClassicSkin skin, int zoom) : base(zoom, 116)
     {
@@ -27,6 +28,7 @@ internal sealed class AudioForm : ClassicWindow
         _fieldFont = new Font("Tahoma", 10, FontStyle.Regular, GraphicsUnit.Pixel);
         _skin = skin;
         Text = "HassAmp Sound Controls";
+        Shown += (_, _) => SyncPlayback();
     }
 
     public bool Shaded => _shade;
@@ -84,6 +86,13 @@ internal sealed class AudioForm : ClassicWindow
         _skin.Draw(frame, "eqmain", 0, 0, 275, 14, 0, ActiveWindow ? 134 : 149);
         if (down == "Close") _skin.Draw(frame, "eqmain", 264, 3, 9, 9, 0, 125);
         if (down == "Shade") _skin.Draw(frame, "eq_ex", 254, 3, 9, 9, 1, 47);
+
+        if (Graphic && (_preview ?? _equalizer) is { } settings)
+        {
+            DrawEqualizer(settings, down);
+            _surface.Paint(e.Graphics, Zoom);
+            return;
+        }
 
         // Extend a clean strip of the original background over the frequency markings.
         for (var y = 16; y < 110; y++) _skin.Draw(frame, "eqmain", 7, y, 261, 1, 7, 90);
@@ -163,9 +172,14 @@ internal sealed class AudioForm : ClassicWindow
         }
         if (y is >= 18 and < 30)
         {
-            if (x is >= 14 and < 40) return "Power";
-            if (x is >= 40 and < 72) return "Mute";
-            if (x is >= 217 and < 261) return "Presets";
+            if (x is >= 14 and < 40) return Graphic ? "On" : "Power";
+            if (x is >= 40 and < 72) return Graphic ? "Auto" : "Mute";
+            if (x is >= 217 and < 261) return Graphic ? "EqualizerPresets" : "Presets";
+        }
+        if (Graphic)
+        {
+            if (BandAt(p) != null) return "Gain";
+            return PlayerField.Contains(p) ? "Choose" : null;
         }
         if (PlayerField.Contains(p)) return "Choose";
         if (x is >= 16 and <= 40 && y is >= 38 and <= 102) return "Volume";
@@ -176,6 +190,11 @@ internal sealed class AudioForm : ClassicWindow
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData is Keys.Apps or (Keys.Shift | Keys.F10))
+        {
+            ShowAudioMenu(new Point(16 * Zoom, 14 * Zoom));
+            return true;
+        }
         if (keyData != (Keys.Control | Keys.W))
             return _player.HandleShortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
         ToggleShade();
@@ -187,12 +206,19 @@ internal sealed class AudioForm : ClassicWindow
         if (e.Button != MouseButtons.Left) return;
         var point = Logical(e.Location);
         _pressed = _hover = Hit(point);
+        if (_saving && _pressed is "Gain" or "On" or "Auto" or "EqualizerPresets")
+        {
+            _pressed = null;
+            _player.ShowStatus("Saving equalizer...");
+            return;
+        }
         if (_pressed == "Move")
         {
             _pressed = null;
             if (e.Clicks == 2) ToggleShade();
             else StartDragging();
         }
+        else if (_pressed == "Gain") DragGain(point, grabbing: true);
         else if (_pressed == "Volume")
         {
             if (CanAdjustVolume) DragVolume(point, grabbing: true);
@@ -221,24 +247,37 @@ internal sealed class AudioForm : ClassicWindow
     {
         var point = Logical(e.Location);
         var hit = Hit(point);
+        if (_pressed == "Gain" && e.Button == MouseButtons.Left)
+        {
+            DragGain(point);
+            return;
+        }
         if (_pressed == "Volume" && e.Button == MouseButtons.Left)
         {
             if (CanAdjustVolume) DragVolume(point);
             return;
         }
-        if (_hover == hit) return;
+        var band = hit == "Gain" ? BandAt(point) : null;
+        if (_hover == hit && _hoverBand == band) return;
         _hover = hit;
+        _hoverBand = band;
         UsePointer(hit switch
         {
             "Close" => "close", "Move" => "eqtitle", "Volume" when CanAdjustVolume => _shade ? "volbal" : "eqslid",
-            "Choose" => "link", "Source" when HasSources => "link", "Mode" when HasModes => "link", _ => ""
+            "Gain" => "eqslid", "Choose" => "link", "Source" when HasSources => "link", "Mode" when HasModes => "link", _ => ""
         });
         Hint(hit switch
         {
             "Choose" => "Choose player", "Shade" => "WindowShade", "Mode" or "Presets" => HasModes ? "Sound mode" : "No sound modes on this player",
+            "On" => "Enable or bypass equalizer",
+            "Auto" => "Automatically lower preamp to compensate for boosts",
+            "EqualizerPresets" => "Equalizer presets",
+            "Gain" when band is int i && _equalizer != null => GainLabel(i, Gain(_equalizer, i)),
             "Source" => HasSources ? "Input" : "No inputs on this player",
             "Volume" when !CanAdjustVolume => "Volume control unavailable",
             "Mute" when !CanMute => "Mute unavailable",
+            null when Graphic => "Right-click for sound controls",
+            null when _equalizer != null => "Right-click for graphic equalizer",
             "Move" => "", "Mute" => "Mute / unmute", _ => hit
         });
         Invalidate();
@@ -246,12 +285,29 @@ internal sealed class AudioForm : ClassicWindow
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (e.Button == MouseButtons.Right && _pressed == null) { ShowAudioMenu(e.Location); return; }
+        if (e.Button != MouseButtons.Left) return;
         var pressed = _pressed;
         _pressed = null;
         Invalidate();
-        if (e.Button != MouseButtons.Left || pressed != Hit(Logical(e.Location))) return;
+        if (pressed == "Gain")
+        {
+            var next = _preview;
+            _preview = null;
+            _hoverBand = null;
+            if (next != null) SaveEqualizer(next, _auto && _band >= 0);
+            return;
+        }
+        if (pressed != Hit(Logical(e.Location))) return;
         switch (pressed)
         {
+            case "On" when _equalizer is { } settings:
+                SaveEqualizer(settings with { Enabled = !settings.Enabled }, _auto);
+                break;
+            case "Auto" when _equalizer is { } gain:
+                SaveEqualizer(_auto ? gain : gain with { Preamp = Headroom(gain.Bands) }, !_auto);
+                break;
+            case "EqualizerPresets" when _equalizer != null: ShowPresets(_equalizer); break;
             case "Close": Close(); break;
             case "Shade": ToggleShade(); break;
             case "Source" or "Mode" or "Presets": Choose(pressed); break;
@@ -263,6 +319,7 @@ internal sealed class AudioForm : ClassicWindow
     {
         if (!Capture && _pressed != null)
         {
+            _preview = null;
             _pressed = null;
             Invalidate();
         }
@@ -281,6 +338,7 @@ internal sealed class AudioForm : ClassicWindow
     {
         if (disposing)
         {
+            StopEqualizer();
             _fieldFont.Dispose();
             _surface.Dispose();
         }

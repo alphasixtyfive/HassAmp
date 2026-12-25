@@ -55,16 +55,7 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
                 progress <= 0.33 ? 17 : progress >= 0.66 ? 23 : 20, 36);
         if (!audio.HasFrame) return;
         if (waveform) DrawWave(frame, Width, audio, 79, 5, 37, 2);
-        else
-        {
-            var pixels = MemoryMarshal.Cast<byte, uint>(frame.AsSpan());
-            for (var i = 0; i < 13; i++)
-            {
-                var level = (int)Math.Round(audio.Levels[i * 18 / 12] / 3);
-                for (var y = 0; y < level; y++)
-                    pixels.Slice((9 - y) * Width + 79 + 3 * i, 2).Fill(BarColors[y * 3]);
-            }
-        }
+        else DrawBars(frame, Width, audio, 79, 5, 38, shade: true);
     }
 
     public void DrawControls(string state, string? pressed, bool shuffle, bool repeat, bool active, bool eq, bool pl, int hover)
@@ -173,21 +164,31 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
         SpectrumAnalyzer audio, bool waveform)
     {
         if (!audio.HasFrame) return;
-        if (waveform)
-        {
-            DrawWave(frame, stride, audio, left, top + 1, width, 7);
-            return;
-        }
+        if (waveform) DrawWave(frame, stride, audio, left, top + 1, width, 7);
+        else DrawBars(frame, stride, audio, left, top, width, shade: false);
+    }
 
+    private static void DrawBars(byte[] frame, int stride, SpectrumAnalyzer audio, int left, int top, int width, bool shade)
+    {
         var pixels = MemoryMarshal.Cast<byte, uint>(frame.AsSpan());
-        for (var column = 0; column * 4 < width; column++)
+        var pitch = audio.ThinBands ? 1 : shade ? 3 : 4;
+        var barWidth = audio.ThinBands ? 1 : pitch - 1;
+        var count = (width + pitch - 1) / pitch;
+        var bottom = shade ? 4 : 15;
+        var scale = shade ? 3 : 1;
+        for (var column = 0; column < count; column++)
         {
-            var x = left + column * 4;
-            var height = (int)Math.Round(audio.Levels[column]);
+            var x = column * pitch;
+            var size = Math.Min(barWidth, width - x);
+            var (level, peak) = audio.Band(column, count);
+            var height = (int)Math.Round(level / scale);
+            var basePixel = (top + bottom) * stride + left + x;
             for (var i = 0; i < height; i++)
-                pixels.Slice((top + 15 - i) * stride + x, 3).Fill(BarColors[i]);
-            var peak = (int)Math.Round(audio.Peaks[column]);
-            if (peak > 0) pixels.Slice((top + 15 - peak) * stride + x, 3).Fill(0xff969696);
+                pixels.Slice(basePixel - i * stride, size).Fill(BarColors[i * scale]);
+
+            var marker = (int)Math.Round(peak / scale);
+            if (marker > 0 && marker <= bottom)
+                pixels.Slice(basePixel - marker * stride, size).Fill(0xff969696);
         }
     }
 }

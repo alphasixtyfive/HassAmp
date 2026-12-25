@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/HomeAssistant/HomeAssistant.csproj" />
+  <Project Path="src/HassAmp/HassAmp.csproj" />
+  <Project Path="tests/HassAmp.Tests.csproj" />
+</Solution>

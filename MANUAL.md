@@ -1,0 +1,167 @@
+# HassAmp
+
+A portable Home Assistant remote for Windows, built around the original
+Winamp 2.91 skin. The player opens at double size (550 × 232 pixels) with
+square corners. Audio plays on the Home Assistant device you select.
+
+## Connect
+
+1. [Build the player](#build-and-test) and run **HassAmp.exe**. The compact version uses
+   the Windows x64 .NET 10 Desktop Runtime. The standalone version
+   includes its own runtime.
+2. Enter your Home Assistant address, including its port. Use HTTPS when
+   available. HTTP sends the token over the network in clear text.
+3. In Home Assistant, open **Profile → Security** and create a long-lived
+   access token. Paste it into HassAmp and click **Find players**.
+4. Choose a room and click **Use player**. You can filter by name or entity ID.
+
+Click the lightning bolt, song title or player name in EQ to switch players.
+The picker opens on your current player. **Only show available** hides
+players with an unknown or unavailable state. Idle and powered-off players
+remain selectable. **Use player** remembers the filter. Use the arrow keys
+or Page Up and Page Down to move through the results, then press Enter.
+
+Open **Preferences → Home Assistant** to change the server or token. Changing the
+address clears the token field. **Forget connection** asks for confirmation before
+removing the saved connection. To revoke the token, remove it in Home Assistant.
+
+## Preferences
+
+Press **Ctrl+P** to open the classic preferences dialog. Select a category
+in the tree at the left. Changes take effect immediately. Use **Close** or
+Escape to return to the player. Windows scales this dialog independently
+of the player artwork.
+
+## Player
+
+HassAmp listens for changes to the selected player over Home Assistant's
+WebSocket connection. If it disconnects, HassAmp checks the player every
+three seconds until the connection is back.
+
+| Control | Action |
+| --- | --- |
+| Top left button or right click | Open the player menu |
+| Top right buttons | Minimize, roll up into WindowShade, close |
+| Double click the title bar or Ctrl+W | Toggle WindowShade |
+| Z, X, C, V, B | Previous, play, pause or resume, stop, next |
+| Left and right arrows | Seek five seconds |
+| Mouse wheel or up and down arrows | Change volume |
+| Balance control or M | Mute or unmute |
+| S and R | Toggle shuffle and cycle repeat |
+| Clock | Switch between elapsed and remaining time |
+| Playback display | Cycle bars, waveform and off, or power on an idle device marked POWER ON |
+| O, A, I, D, V at left | Preferences, always on top, player picker, double size, visualization |
+| Ctrl+P, Ctrl+T, Ctrl+D | Preferences, always on top, double size |
+| EQ or Alt+G | Open sound controls |
+| PL or Alt+E | Show or hide the music library |
+| Eject or L | Open the music library |
+
+Drag the player to move the windows together. Hold Shift to ignore screen edges.
+Drag a panel away by its title bar to detach it, or back under the player to dock it.
+Minimize and restore the group from the main window and taskbar. The small
+square on each title bar rolls that window up separately. Ctrl+W rolls up
+the active window. HassAmp restores open panels, positions and WindowShade
+settings the next time it starts.
+
+The selected player determines available actions. EQ uses the original preamp
+fader for volume. Click **ON** for power, **MUTE** to silence the speaker,
+**INPUT** to change its source or **PRESETS** to choose a sound mode. Home Assistant does not supply
+a standard ten-band equalizer or balance control.
+
+## Live visualization
+
+For the Music Assistant app in Home Assistant, enable **MilkDrop Visualizer**
+in Music Assistant and play a track through its queue. HassAmp uses the
+selected queue's timestamped waveform for the spectrum and oscilloscope.
+The same display appears in WindowShade and the wide playlist. Click the
+display to cycle modes. **Preferences → Playback** shows the connection status.
+
+The display clears when paused, muted or disconnected. Players without a
+Music Assistant queue and sources that bypass its decoder have no waveform.
+HassAmp uses the Home Assistant sidebar connection. It does not capture the
+PC microphone, play a second stream or save audio.
+
+The kbps, kHz and stereo indicators use the playing track's source format.
+Hover over them for the codec and exact sample rate. The player shows the
+reported bitrate or calculates the average from file size and duration.
+FLAC without either value shows **VBR**. Other unknown values stay blank.
+
+## Music library
+
+PL browses the selected player's Home Assistant media library. Double click
+a folder or track, or press Enter to open or play it. Selecting a song
+starts it from the beginning on seekable players. The transport's Play
+button still resumes paused playback. Press Backspace or
+click the folder heading to go back. Drag the right or bottom edge to resize one
+dimension, or the lower right grip to resize both. The library remembers
+its size. **Preferences → Playlist → Reset window size** restores the default.
+
+Click the upper counter in the footer or press Ctrl+Q to switch between
+the library and the selected room's playing queue. In the queue the counter
+shows the selected track's duration and total time of the displayed tracks.
+The queue follows the playing row and scrolls it into view. Selecting another
+row or filtering lets you browse without losing your place. Use **SEL →
+Select playing track** to follow again. Double click a queue entry to play
+that exact copy, even when the same track appears twice. The small transport
+buttons control the playing track. Clicking the small clock switches both
+clocks between elapsed and remaining time.
+
+At 350 pixels wide (700 at double size), the classic playlist adds a small
+visualizer beside the playback controls. Click it to cycle through bars,
+waveform and off. Press F5 to refresh the current folder and keep your filter.
+
+A blue row is the library selection. White text marks the current song
+when it appears in this folder. Music Assistant may continue with related
+tracks after your choices finish. HassAmp marks these songs with **Autoplay**
+in the title and in the queue. Right click the player and clear **Autoplay recommendations** to stop that behavior for this
+queue. Music Assistant removes upcoming recommendations when you do this.
+
+Ctrl+F filters a folder as you type. Press Enter to search the server when
+available. Escape clears the search, goes back, or closes the library.
+The footer buttons follow the original playlist artwork.
+
+| Button | Action |
+| --- | --- |
+| ADD | Add the selection to the queue, play it next or find music |
+| REM | Remove a queue item, clear the filter or go back |
+| SEL | Select the playing track, open a folder or play the selection |
+| MISC | Open Preferences |
+| LIST OPTS | Switch views, change players or refresh |
+
+Queue controls depend on the selected player's capabilities. Music Assistant
+may protect the current track, the next buffered track and past entries from
+removal. Removing a queue entry leaves the library intact.
+
+## Skins and local data
+
+Open **Preferences → Skins → Load skin** to choose a classic `.wsz` or `.zip` skin.
+**Winamp Classic** restores the bundled artwork. Missing sheets use the base skin.
+HassAmp reads selected bitmap sheets and playlist colors from the archive.
+It does not run plugins or support modern `.wal` skins.
+
+Windows DPAPI protects your profile for the current user at
+`%LOCALAPPDATA%\HassAmp\connection.dat`. The last imported skin is copied to
+`classic.wsz` beside it. HassAmp runs independently of HASS Connect.
+
+## Build and test
+
+Use Windows x64, PowerShell 7 and the .NET SDK specified in global.json.
+
+```powershell
+./build.ps1
+./tests/WindowsSmoke.ps1 -AppPath "$env:LOCALAPPDATA\HassAmpBuild\compact\HassAmp.exe"
+```
+
+The build runs the unit tests and creates one executable in `compact`.
+Use `./build.ps1 -SelfContained` for the larger bundle in `standalone`.
+Both include the default skin and icon and ship with LICENSE and NOTICE.md.
+There are no third party runtime packages. The standalone executable
+extracts native runtime files to the .NET cache on first launch.
+The smoke test starts a temporary REST and WebSocket server on loopback and
+uses an isolated profile. Pass `-CaptureDirectory` to save window captures
+and `-SkinPath` to test a second classic skin.
+
+The Home Assistant client lives in `src/HomeAssistant`. The app in
+`src/HassAmp` uses borderless Windows Forms windows. The `Classic` folder
+contains the bitmap renderer, archive reader and shared window controls.
+See [NOTICE.md](NOTICE.md) for artwork credits and redistribution terms.

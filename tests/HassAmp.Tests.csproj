@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
+    <ProjectReference Include="../src/HomeAssistant/HomeAssistant.csproj" />
+    <Compile Include="../src/HassAmp/Classic/SpectrumAnalyzer.cs" Link="Classic/SpectrumAnalyzer.cs" />
+    <Compile Include="../src/HassAmp/Classic/SkinArchive.cs" Link="Classic/SkinArchive.cs" />
+    <Compile Include="../src/HassAmp/Services/Profile.cs" Link="Services/Profile.cs" />
+    <None Include="../src/HassAmp/Assets/base-2.91.wsz" Link="base-2.91.wsz" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

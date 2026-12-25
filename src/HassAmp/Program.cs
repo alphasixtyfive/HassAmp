@@ -6,8 +6,10 @@ namespace HassAmp;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is ["--updated", var parent] && int.TryParse(parent, out int pid) && pid > 0)
+            AppUpdate.FinishRestart(pid);
         ApplicationConfiguration.Initialize();
         var store = new ProfileStore(Environment.GetEnvironmentVariable("HASSAMP_PROFILE") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HassAmp"));

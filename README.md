@@ -18,6 +18,9 @@ Pick a room and play something. The music comes out of the speaker in that room.
 Drag the playlist by its title bar to the top right corner of the player.
 It snaps into place and moves with the player. You can dock it underneath too.
 
+Press **Ctrl+F1** and click **Check for updates**. Choose **Install** to
+restart with the new version. Your settings and taskbar pin stay put.
+
 ## Music Assistant
 
 Basic playback works with Home Assistant alone. For the queue, EQ and

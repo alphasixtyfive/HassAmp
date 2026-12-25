@@ -12,6 +12,7 @@
     <Compile Include="../src/HassAmp/Classic/SpectrumAnalyzer.cs" Link="Classic/SpectrumAnalyzer.cs" />
     <Compile Include="../src/HassAmp/Classic/SkinArchive.cs" Link="Classic/SkinArchive.cs" />
     <Compile Include="../src/HassAmp/Services/Profile.cs" Link="Services/Profile.cs" />
+    <Compile Include="../src/HassAmp/Services/AppUpdate.cs" Link="Services/AppUpdate.cs" />
     <None Include="../src/HassAmp/Assets/base-2.91.wsz" Link="base-2.91.wsz" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>

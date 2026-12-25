@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using HassAmp.Services;
 using HassAmp.Classic;
 
 namespace HassAmp;
@@ -10,6 +10,9 @@ internal sealed class AboutForm : PreferencesWindow
     private readonly AboutLogo _logo = new();
     private readonly Label _page = new() { BackColor = Color.Black, ForeColor = Color.White };
     private readonly Label _keys = new() { BackColor = Color.Black, ForeColor = Color.Gold, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly CancellationTokenSource _closing = new();
+    private readonly LinkLabel _updates = new() { Text = "Check for updates", LinkColor = Color.Navy };
+    private AppUpdate? _update;
     private int _index;
 
     public AboutForm() : base(474, 395)
@@ -42,16 +45,48 @@ internal sealed class AboutForm : PreferencesWindow
         Controls.Add(_page);
         SelectPage(0);
 
-        var version = typeof(AboutForm).Assembly.GetName().Version!.ToString(3);
-        Footer(new Label { Text = $"v{version} (x64)" }, 347);
-        var link = new LinkLabel { Text = "Check for updates", LinkColor = Color.Navy };
-        link.LinkClicked += (_, _) =>
+        Footer(new Label { Text = $"v{AppUpdate.Current.ToString(3)} (x64)" }, 347);
+        _updates.LinkClicked += UpdateClicked;
+        Footer(_updates, 366);
+    }
+
+    private async void UpdateClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+    {
+        var ct = _closing.Token;
+        _updates.Enabled = false;
+        try
         {
-            const string releases = "https://github.com/alphasixtyfive/HassAmp/releases/latest";
-            try { Process.Start(new ProcessStartInfo(releases) { UseShellExecute = true }); }
-            catch (System.ComponentModel.Win32Exception) { link.Text = "Could not open the browser. Click to retry."; }
-        };
-        Footer(link, 366);
+            if (_update == null)
+            {
+                _updates.Text = "Checking for updates...";
+                _update = await AppUpdate.CheckAsync(ct);
+                if (ct.IsCancellationRequested) return;
+                _updates.Text = _update == null ? "HassAmp is up to date" : $"Install v{_update.Version} and restart";
+            }
+            else
+            {
+                _updates.Text = $"Downloading v{_update.Version}...";
+                await _update.InstallAsync(ct);
+                DialogResult = DialogResult.OK;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) return;
+            _updates.Text = ex switch
+            {
+                UnauthorizedAccessException => "Can't write to this folder. Click to retry.",
+                InvalidDataException => "Couldn't verify the update. Click to retry.",
+                _ when _update == null => "Couldn't check for updates. Click to retry.",
+                _ => "Couldn't install the update. Click to retry."
+            };
+            _update = null;
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested) _updates.Enabled = true;
+        }
     }
 
     private void Footer(Label label, int y)
@@ -93,7 +128,12 @@ internal sealed class AboutForm : PreferencesWindow
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _bold.Dispose();
+        if (disposing && !IsDisposed)
+        {
+            _closing.Cancel();
+            _closing.Dispose();
+            _bold.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -133,6 +173,9 @@ internal sealed class AboutForm : PreferencesWindow
     ];
 
     private const string History = """
+        0.3.3
+        Install updates from this window without changing your shortcuts.
+
         0.3.2
         Added this window. Press Ctrl+F1 to see which copy is running.
 

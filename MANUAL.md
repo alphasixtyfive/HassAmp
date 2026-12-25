@@ -63,8 +63,13 @@ three seconds until the connection is back.
 | Eject or L | Open the music library |
 
 The version number is below the logo in **About HassAmp**. Use the left and
-right arrows to switch tabs. The link at the bottom opens the latest release.
-Press **Esc** to close the window.
+right arrows to switch tabs and **Esc** to close the window.
+
+To update, click **Check for updates**. If a newer release is available,
+click **Install** to download it and restart HassAmp. The player checks
+the ZIP against GitHub's SHA256 digest, then replaces the executable in
+its current folder. Your shortcuts, settings and skin stay in place.
+Keep HassAmp in a folder you can write to.
 
 Drag the player to move the windows together. Hold Shift to ignore screen edges.
 Drag a panel away by its title bar to detach it. Dock the playlist below

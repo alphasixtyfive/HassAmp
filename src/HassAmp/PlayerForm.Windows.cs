@@ -38,7 +38,7 @@ internal sealed partial class PlayerForm
     private void ShowAbout()
     {
         using var dialog = new AboutForm();
-        dialog.ShowDialog(this);
+        if (dialog.ShowDialog(this) == DialogResult.OK) Close();
     }
 
     private void Preferences(bool pickPlayer)

@@ -204,6 +204,7 @@ internal sealed partial class PlayerForm
             Keys.Z => "Previous", Keys.X => "Play", Keys.C or Keys.Space => "Pause",
             Keys.V => "Stop", Keys.B => "Next", Keys.L => "Browse", Keys.M => "Mute",
             Keys.J => "Jump", Keys.R => "Repeat", Keys.S => "Shuffle", Keys.Alt | Keys.E => "Library", Keys.Alt | Keys.G => "Options",
+            Keys.Control | Keys.F1 => "About",
             Keys.Control | Keys.P => "Settings", Keys.Control | Keys.F => "Search", Keys.Control | Keys.T => "Top",
             Keys.Control | Keys.D => "Double", Keys.Control | Keys.W => "Shade", Keys.Apps => "Menu",
             _ => null

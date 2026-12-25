@@ -30,8 +30,15 @@ internal sealed partial class PlayerForm
             Playback?.Supports(MediaPlayerFeatures.VolumeMute) == true);
         menu.Items.Add(new ToolStripSeparator());
         menu.Add("Minimize", () => RunAction("Minimize"));
+        menu.Add("About HassAmp...\tCtrl+F1", ShowAbout);
         menu.Add("Exit\tAlt+F4", Close);
         menu.Show(this, at);
+    }
+
+    private void ShowAbout()
+    {
+        using var dialog = new AboutForm();
+        dialog.ShowDialog(this);
     }
 
     private void Preferences(bool pickPlayer)

@@ -45,6 +45,7 @@ three seconds until the connection is back.
 | Control | Action |
 | --- | --- |
 | Top left button or right click | Open the player menu |
+| Ctrl+F1 | Open About HassAmp to check the running version |
 | Top right buttons | Minimize, roll up into WindowShade, close |
 | Double click the title bar or Ctrl+W | Toggle WindowShade |
 | Z, X, C, V, B | Previous, play, pause or resume, stop, next |

@@ -22,6 +22,7 @@ public static class TestWindow {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int mode);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,int p,int data);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr w,int msg,int p,string text);
+    [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)] public static extern IntPtr ReadText(IntPtr w,int msg,int size,StringBuilder text);
     [DllImport("user32.dll")] public static extern IntPtr ChildWindowFromPointEx(IntPtr w,long pt,int flags);
     [DllImport("user32.dll")] static extern int MapWindowPoints(IntPtr from, IntPtr to, [In,Out] int[] point, int count);
     public static void ClickPreference(IntPtr w, int x, int y, bool button) {
@@ -510,7 +511,7 @@ function Save-View($Window, $Name) {
     finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
     try {
         if ($CaptureDirectory) { $image.Save((Join-Path $CaptureDirectory "$Name.png"), [Drawing.Imaging.ImageFormat]::Png) }
-        if ($Name -notin 'menu','jump','presets','visualmenu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
+        if ($Name -notin 'menu','about','jump','presets','visualmenu','settings','settings1','settings1selected','triplesettings','forget','skins','playback','connection','plsettings') {
             $rect = [Drawing.Rectangle]::new(0,0,$image.Width,$image.Height)
             $bits = $image.LockBits($rect, [Drawing.Imaging.ImageLockMode]::ReadOnly, $image.PixelFormat)
             $pixels = [int[]]::new($image.Width * $image.Height)
@@ -948,8 +949,22 @@ try {
     $menu = Open-SkinMenu $main 10 7
     Save-View $menu menu
     $menuBounds = Get-Box $menu
-    $autoplayY = [int](($menuBounds[3] - $menuBounds[1]) * 0.18)
-    Invoke-Skin $menu 44 $autoplayY
+    $menuHeight = $menuBounds[3] - $menuBounds[1]
+    Invoke-Skin $menu 44 ([int]($menuHeight * 0.45))
+    $about = Wait-Window 'About HassAmp'
+    Save-View $about about
+    $bounds = Get-Box $about
+    $scale = ($bounds[2] - $bounds[0]) / 268.0
+    $heading = Get-ChildControl $about (45*$scale) (21*$scale)
+    $text = [Text.StringBuilder]::new(64)
+    [void][TestWindow]::ReadText($heading, 0xD, $text.Capacity, $text)
+    $version = (Get-Item -LiteralPath $AppPath).VersionInfo.FileVersionRaw.ToString(3)
+    if ($text.ToString() -ne "HassAmp $version") { throw "About does not match the executable version $version." }
+    Invoke-Button $about (109*$scale) (49*$scale)
+    if ([TestWindow]::IsWindowVisible($about)) { throw 'OK did not close About' }
+    Write-Host "Verified About HassAmp $version"
+    $menu = Open-SkinMenu $main 10 7
+    Invoke-Skin $menu 44 ([int]($menuHeight * 0.17))
     Wait-Request 'autoplay False'
     $menu = Open-SkinMenu $main 10 7
     Invoke-Skin $menu 44 26

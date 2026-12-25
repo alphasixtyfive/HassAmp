@@ -20,6 +20,7 @@ internal sealed partial class PlayerForm
                 FitWindows();
                 break;
             case "Menu": ShowMenu(new Point(6 * Zoom, 13 * Zoom)); break;
+            case "About": ShowAbout(); break;
             case "Settings": Preferences(false); break;
             case "Choose": Preferences(true); break;
             case "Options":

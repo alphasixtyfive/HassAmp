@@ -283,8 +283,6 @@ public sealed partial class HaClient
             SeriesTitle = StringProperty(attributes, "media_series_title"),
             Channel = StringProperty(attributes, "media_channel"),
             AppName = StringProperty(attributes, "app_name"),
-            Artwork = StringProperty(attributes, "entity_picture"),
-            LocalArtwork = StringProperty(attributes, "entity_picture_local"),
             Duration = duration is > 0 and <= int.MaxValue ? duration : null,
             Position = position is >= 0 and <= int.MaxValue ? position : null,
             PositionUpdatedAt = DateTimeOffset.TryParse(updatedAt, CultureInfo.InvariantCulture,

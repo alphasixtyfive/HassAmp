@@ -172,6 +172,8 @@ internal sealed class ClassicSkin
         line = line.Length > length ? line + "  ***  " : line.PadRight(length);
         // Clip the first and last glyph so the marquee advances by single skin pixels.
         var end = x + length * 5;
+        scrollPixels %= line.Length * 5;
+        if (scrollPixels < 0) scrollPixels += line.Length * 5;
         var index = scrollPixels / 5;
         for (var pen = x - scrollPixels % 5; pen < end; pen += 5)
         {

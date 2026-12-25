@@ -27,8 +27,6 @@ public sealed class MediaPlayerTests
                         "media_title": "Side A", "media_artist": "The Trio", "media_duration": 251,
                         "media_position": 12.5, "media_position_updated_at": "2026-11-28T13:12:00+00:00",
                         "volume_level": 0.42, "is_volume_muted": false,
-                        "entity_picture": "http://ha.example:8095/imageproxy",
-                        "entity_picture_local": "/api/media_player_proxy/media_player.study?token=sample",
                         "source": "Line in", "source_list": ["Line in", null, "Radio", "Radio"]
                       }
                     }
@@ -48,8 +46,6 @@ public sealed class MediaPlayerTests
         Assert.Equal(DateTimeOffset.Parse("2026-11-28T13:12:00+00:00"), state.PositionUpdatedAt);
         Assert.Equal(0.42, state.Volume);
         Assert.False(state.IsMuted);
-        Assert.Equal("/api/media_player_proxy/media_player.study?token=sample", state.LocalArtwork);
-        Assert.Equal("http://ha.example:8095/imageproxy", state.Artwork);
         Assert.Equal(["Line in", "Radio"], state.Sources);
         Assert.True(state.Supports(MediaPlayerFeatures.BrowseMedia | MediaPlayerFeatures.Seek));
         Assert.False(state.Supports(MediaPlayerFeatures.PlayMedia));
@@ -379,59 +375,6 @@ public sealed class MediaPlayerTests
         await client.InvokeMediaPlayerAsync(EntityId,
             new(action, number, action == MediaPlayerAction.Repeat ? "all" : "Line in", Enabled: true),
             CancellationToken.None);
-    }
-
-    [Theory]
-    [InlineData("http://ha.example:8123/", "/api/media_player_proxy/media_player.study", true)]
-    [InlineData("http://ha.example:8123/", "http://ha.example:8095/imageproxy", false)]
-    [InlineData("https://ha.example/", "https://covers.example/album", false)]
-    public async Task DownloadsArtworkAndSendsAuthorizationOnlyToThePairedOrigin(string server, string image, bool authorized)
-    {
-        byte[] webp = "RIFF....WEBP"u8.ToArray();
-        using var handler = new Handler(request =>
-        {
-            Assert.Equal(authorized ? "test-token" : null, request.Headers.Authorization?.Parameter);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(webp) });
-        });
-        using var client = new HaClient(new Uri(server), "test-token", handler);
-
-        Assert.Equal(webp, await client.DownloadMediaArtworkAsync(image, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task DropsAuthorizationOnArtworkRedirectsToAnotherOrigin()
-    {
-        var calls = 0;
-        using var handler = new Handler(request =>
-        {
-            if (++calls == 1)
-            {
-                Assert.Equal("test-token", request.Headers.Authorization?.Parameter);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found)
-                {
-                    Headers = { Location = new("https://covers.example/album") }
-                });
-            }
-            Assert.Null(request.Headers.Authorization);
-            Assert.Equal("covers.example", request.RequestUri?.Host);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([255, 216, 255]) });
-        });
-        using var client = new HaClient(Server, "test-token", handler);
-
-        Assert.Equal(3, (await client.DownloadMediaArtworkAsync("/cover", CancellationToken.None)).Length);
-        Assert.Equal(2, calls);
-    }
-
-    [Theory]
-    [InlineData("https://ha.example/", "http://ha.example/art")]
-    [InlineData("http://ha.example:8123/", "http://other.example/art")]
-    [InlineData("https://ha.example/", "file:///C:/art.jpg")]
-    public async Task RejectsUntrustedArtworkAddresses(string server, string image)
-    {
-        using var handler = new Handler(_ => throw new InvalidOperationException("Unexpected HTTP request."));
-        using var client = new HaClient(new Uri(server), "test-token", handler);
-
-        await Assert.ThrowsAsync<InvalidDataException>(() => client.DownloadMediaArtworkAsync(image, CancellationToken.None));
     }
 
     [Theory]

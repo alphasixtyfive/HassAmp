@@ -12,11 +12,4 @@ public static class ServerAddress
             throw new ArgumentException("Enter the Home Assistant address, for example https://home.example.com.");
         return uri;
     }
-
-    public static bool SameOrigin(Uri a, Uri b)
-    {
-        ArgumentNullException.ThrowIfNull(a);
-        ArgumentNullException.ThrowIfNull(b);
-        return a.Scheme == b.Scheme && a.Host == b.Host && a.Port == b.Port;
-    }
 }

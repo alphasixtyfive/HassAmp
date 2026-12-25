@@ -11,7 +11,11 @@ internal sealed partial class AudioForm
         ("Flat", new double[10]),
         ("Rock", [4, 3, 1, -1, -2, -1, 1, 3, 4, 4]),
         ("Pop", [-1, 1, 3, 4, 3, 1, 0, 0, 1, 2]),
-        ("Voice", [-5, -3, -1, 2, 4, 4, 2, 0, -2, -4])
+        ("Voice", [-5, -3, -1, 2, 4, 4, 2, 0, -2, -4]),
+        ("Dance", [6, 4, 1, 0, 0, -3, -4, -4, 0, 0]),
+        ("Techno", [5, 4, 0, -4, -3, 0, 5, 6, 6, 5]),
+        ("Classical", [0, 0, 0, 0, 0, 0, -4, -4, -4, -5]),
+        ("Full Bass", [6, 6, 6, 3, 0, -3, -5, -6, -6, -6])
     ];
 
     private string? _equalizerPlayer;

@@ -3,6 +3,7 @@
 A portable Home Assistant remote for Windows, built around the original
 Winamp 2.91 skin. The player opens at double size (550 × 232 pixels) with
 square corners. Audio plays on the Home Assistant device you select.
+Launching HassAmp again brings your existing player back.
 
 ![Classic stacked layout with the equalizer and playlist](hassamp.png)
 
@@ -44,7 +45,7 @@ three seconds until the connection is back.
 
 | Control | Action |
 | --- | --- |
-| Top left button or right click | Open the player menu |
+| Top left button, right click or Alt+F | Open the player menu |
 | Ctrl+F1 | About HassAmp, keyboard shortcuts and version history |
 | Top right buttons | Minimize, roll up into WindowShade, close |
 | Double click the title bar or Ctrl+W | Toggle WindowShade |
@@ -53,13 +54,16 @@ three seconds until the connection is back.
 | Mouse wheel or up and down arrows | Change volume |
 | Balance control or M | Mute or unmute |
 | S and R | Toggle shuffle and cycle repeat |
-| Clock | Switch between elapsed and remaining time |
+| Clock or Ctrl+T | Switch between elapsed and remaining time |
+| Song title | Drag to read a long title or click to choose a player |
 | Playback display | Cycle bars, waveform and off, or power on an idle device marked POWER ON |
 | O, A, I, D, V at left | Preferences, always on top, player picker, double size, visualization |
-| Ctrl+P, Ctrl+T, Ctrl+D | Preferences, always on top, double size |
+| Ctrl+P, Ctrl+A, Ctrl+D | Preferences, always on top, double size |
 | EQ or Alt+G | Open the equalizer or speaker controls |
 | J | Find a song in the queue or current folder and jump to it |
 | PL or Alt+E | Show or hide the music library |
+| Ctrl+Q | Open the playing queue or switch back to the library |
+| Alt+S | Switch skins |
 | Eject or L | Open the music library |
 
 The version number is below the logo in **About HassAmp**. Use the left and
@@ -88,8 +92,8 @@ also needs the Music Assistant app in the Home Assistant sidebar. A standalone
 Music Assistant server with only the integration can still provide basic controls.
 
 If two players have the same name, choose the one the integration created.
-Play a track from the Music Assistant library and press **Ctrl+Q** in the
-playlist. A queue with the current song highlighted confirms the connection.
+Play a track from the Music Assistant library and press **Ctrl+Q**.
+A queue with the current song highlighted confirms the connection.
 
 ## Equalizer
 
@@ -100,7 +104,8 @@ sent when you release the slider. **AUTO** lowers the preamp by the largest
 boost. For example, a 4 dB boost sets the preamp to −4 dB. Moving the
 preamp yourself switches AUTO off.
 
-**PRESETS** offers Flat, Rock, Pop and Voice. Music Assistant saves the
+**PRESETS** offers Flat, Rock, Pop, Voice, Dance, Techno, Classical and
+Full Bass. Music Assistant saves the
 band levels and preamp for that room. AUTO lasts until you close the EQ
 window or change players. Some changes can briefly interrupt playback.
 
@@ -159,8 +164,8 @@ click the folder heading to go back. Drag the right or bottom edge to resize one
 dimension, or the lower right grip to resize both. The library remembers
 its size, current folder or queue, and scroll position. **Preferences → Playlist → Reset window size** restores the default.
 
-Click the upper counter in the footer or press Ctrl+Q to switch between
-the library and the selected room's playing queue. In the queue the counter
+Click **[Queue]** in the library. Click the upper counter in the footer
+or press **Ctrl+Q** to go back. In the queue the counter
 shows the selected track's duration and total time of the displayed tracks.
 The queue follows the playing row and scrolls it into view. Selecting another
 row or filtering lets you browse without losing your place. Use **SEL →
@@ -197,15 +202,16 @@ removal. Removing a queue entry leaves the library intact.
 
 ## Skins and local data
 
-Open **Preferences → Skins → Load skin** to choose a classic `.wsz` or `.zip` skin.
+Press **Alt+S** and click **Load skin** to add a classic `.wsz` or `.zip` file.
+Click a name in the list to switch skins. Loading another skin keeps the others.
 **Winamp Classic** restores the bundled artwork. Missing sheets use the base skin.
 HassAmp reads bitmap sheets, playlist colors, the visualizer palette in
 `VISCOLOR.TXT` and window shapes in `REGION.TXT`. It does not run plugins or
 support modern `.wal` skins.
 
 Windows DPAPI protects your profile for the current user at
-`%LOCALAPPDATA%\HassAmp\connection.dat`. The last imported skin is copied to
-`classic.wsz` beside it. HassAmp runs independently of HASS Connect.
+`%LOCALAPPDATA%\HassAmp\connection.dat`. Imported skins are kept in the
+`Skins` folder beside it. An earlier `classic.wsz` still appears in the list.
 
 ## Build and test
 

@@ -159,20 +159,25 @@ internal sealed class AboutForm : PreferencesWindow
         ("Up / Down", "Change volume"),
         ("M", "Mute or unmute"),
         ("S / R", "Shuffle or repeat"),
-        ("", ""),
+        ("Alt+F", "Main menu"),
         ("Alt+E", "Show or hide the playlist"),
         ("Alt+G", "Show or hide the equalizer"),
-        ("Ctrl+Q", "Switch between library and queue in the playlist"),
+        ("Ctrl+Q", "Switch between library and queue"),
         ("J", "Jump to a track"),
-        ("", ""),
+        ("Alt+S", "Skins"),
         ("Ctrl+P", "Preferences"),
         ("Ctrl+D", "Double size"),
         ("Ctrl+W", "WindowShade"),
-        ("Ctrl+T", "Always on top"),
+        ("Ctrl+T", "Elapsed or remaining time"),
+        ("Ctrl+A", "Always on top"),
         ("Ctrl+F1", "About HassAmp")
     ];
 
     private const string History = """
+        0.4.0
+        Drag the song title to scroll. Press Alt+S to switch skins.
+        Press Ctrl+Q to see the playing queue.
+
         0.3.3
         Install updates from this window without changing your shortcuts.
 
@@ -186,8 +191,5 @@ internal sealed class AboutForm : PreferencesWindow
         0.3.0
         Added the graphic equalizer and radio visualization.
         The playlist now docks beside the player and moves with it.
-
-        0.2.10
-        First public release of HassAmp for Windows.
         """;
 }

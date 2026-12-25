@@ -45,9 +45,18 @@ internal sealed partial class LibraryForm
         else OpenQueue(refresh: true);
     }
 
-    private void ToggleQueue()
+    public bool ShowingQueue => _page?.QueueId != null;
+
+    public void ToggleQueue()
     {
-        if (_page?.QueueId == null) OpenQueue();
+        if (_shade) ToggleShade();
+        if (_page == null && _player.ActiveQueue != null)
+        {
+            // Let the library finish loading so Back has somewhere to go.
+            if (_restore?.Queue != true) _restore = new(true, 0, 0, null);
+            return;
+        }
+        if (!ShowingQueue) OpenQueue();
         else
         {
             if (_query.Visible) Back();

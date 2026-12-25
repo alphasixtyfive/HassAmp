@@ -15,6 +15,8 @@ internal sealed partial class PlayerForm
     private double? _volume;
     private int? _thumbOffset;
     private int _lastSliderX;
+    private int? _titleGrab;
+    private bool _titleDragged;
 
     private string? Hit(Point p)
     {
@@ -54,7 +56,7 @@ internal sealed partial class PlayerForm
         }
         if (x is >= 10 and < 18 && y is >= 25 and < 62)
             return SideButtons[y switch { < 33 => 0, < 40 => 1, < 47 => 2, < 55 => 3, _ => 4 }];
-        if (x is >= 108 and <= 265 && y is >= 23 and <= 36) return "Choose";
+        if (x is >= 108 and <= 265 && y is >= 23 and <= 36) return "Title";
         if (x is >= 109 and <= 266 && y is >= 41 and <= 51) return "Format";
         if (x is >= 24 and < 100 && y is >= 26 and <= 39) return "Time";
         if (x is >= 24 and < 100 && y is >= 42 and < 61)
@@ -70,6 +72,12 @@ internal sealed partial class PlayerForm
         _pressed = _pointed = Hit(p);
         if (_pressed == null && p.Y < 14 && e.Clicks == 2) RunAction("Shade");
         else if (_pressed == null) _drag = e.Location;
+        else if (_pressed == "Title" && Marquee)
+        {
+            _titleShift = TitleOffset(Environment.TickCount64);
+            _titleGrab = p.X;
+            _titleDragged = false;
+        }
         else Adjust(p.X, grabbing: true);
         Invalidate();
     }
@@ -125,6 +133,12 @@ internal sealed partial class PlayerForm
         if (_pressed != null && Capture)
         {
             _pointed = Hit(p);
+            if (_titleGrab is int x && (_titleDragged || Math.Abs(x - p.X) >= 2))
+            {
+                _titleShift += x - p.X;
+                _titleGrab = p.X;
+                _titleDragged = true;
+            }
             Adjust(p.X);
             Invalidate();
             return;
@@ -141,8 +155,9 @@ internal sealed partial class PlayerForm
         _pointed = hit;
         Hint(hit switch
         {
-            "Choose" when p.Y is >= 23 and <= 36 && ActiveQueue?.Recommended == true => "Autoplay recommendation",
-            "Choose" => "Choose player", "Top" => "Always on top", "Double" => "Double size",
+            "Title" when ActiveQueue?.Recommended == true => "Autoplay recommendation",
+            "Title" when Marquee => "Drag to scroll, click to choose player",
+            "Title" or "Choose" => "Choose player", "Top" => "Always on top", "Double" => "Double size",
             "Format" => FormatHint(),
             "Visual" => VisualizerStatus, "Time" => "Elapsed / remaining", "Shade" => "WindowShade",
             "Options" => "Sound controls", "Library" or "Browse" => "Music library",
@@ -168,7 +183,8 @@ internal sealed partial class PlayerForm
             return;
         }
         if (e.Button != MouseButtons.Left) return;
-        var action = _pressed;
+        var action = _titleDragged ? null : _pressed;
+        ReleaseTitle();
         _pressed = null;
         _drag = null;
         if (action == "Seek" && _seek.HasValue)
@@ -179,10 +195,19 @@ internal sealed partial class PlayerForm
         Invalidate();
     }
 
+    private void ReleaseTitle()
+    {
+        if (_titleGrab == null) return;
+        _titleGrab = null;
+        _titleDragged = false;
+        _titleAt = Environment.TickCount64;
+    }
+
     protected override void OnMouseCaptureChanged(EventArgs e)
     {
         if (!Capture)
         {
+            ReleaseTitle();
             _drag = null;
             _pressed = null;
             _seek = null;
@@ -205,8 +230,9 @@ internal sealed partial class PlayerForm
             Keys.V => "Stop", Keys.B => "Next", Keys.L => "Browse", Keys.M => "Mute",
             Keys.J => "Jump", Keys.R => "Repeat", Keys.S => "Shuffle", Keys.Alt | Keys.E => "Library", Keys.Alt | Keys.G => "Options",
             Keys.Control | Keys.F1 => "About",
-            Keys.Control | Keys.P => "Settings", Keys.Control | Keys.F => "Search", Keys.Control | Keys.T => "Top",
-            Keys.Control | Keys.D => "Double", Keys.Control | Keys.W => "Shade", Keys.Apps => "Menu",
+            Keys.Control | Keys.P => "Settings", Keys.Control | Keys.F => "Search", Keys.Control | Keys.A => "Top",
+            Keys.Control | Keys.T => "Time", Keys.Control | Keys.Q => "Queue", Keys.Alt | Keys.S => "Skins",
+            Keys.Control | Keys.D => "Double", Keys.Control | Keys.W => "Shade", Keys.Apps or Keys.Alt | Keys.F => "Menu",
             _ => null
         };
         if (action != null) RunAction(action);

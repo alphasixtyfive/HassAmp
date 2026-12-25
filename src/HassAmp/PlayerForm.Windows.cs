@@ -13,15 +13,15 @@ internal sealed partial class PlayerForm
         menu.Add("Preferences...\tCtrl+P", () => Preferences(false));
         menu.Items.Add(new ToolStripSeparator());
         menu.Add("Music library\tAlt+E", () => RunAction("Library"), _library != null);
+        if (ActiveQueue != null || _library?.ShowingQueue == true)
+            menu.Add(_library?.ShowingQueue == true ? "Return to library\tCtrl+Q" : "Playing queue\tCtrl+Q", ToggleQueue);
         menu.Add("Sound controls\tAlt+G", () => RunAction("Options"), _audio != null);
         menu.Add("Jump to file...\tJ", JumpToTrack, enabled: ActiveQueue != null || _library?.PlayableItems.Count > 0);
         AddAutoplayOption(menu);
         menu.Add("WindowShade\tCtrl+W", () => RunAction("Shade"), _shade);
-        menu.Add("Always on top\tCtrl+T", () => RunAction("Top"), TopMost);
+        menu.Add("Always on top\tCtrl+A", () => RunAction("Top"), TopMost);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Add("Normal size", () => ChangeZoom(1), Zoom == 1);
-        menu.Add("Double size\tCtrl+D", () => ChangeZoom(2), Zoom == 2);
-        menu.Add("Triple size", () => ChangeZoom(3), Zoom == 3);
+        menu.AddChoices("Window size", ["Normal", "Double", "Triple"], Zoom - 1, i => ChangeZoom(i + 1));
         menu.Items.Add(new ToolStripSeparator());
         var off = Playback?.State is "off" or "standby";
         menu.Add(off ? "Power on" : "Power off", () => RunAction("Power"), false,
@@ -41,14 +41,14 @@ internal sealed partial class PlayerForm
         if (dialog.ShowDialog(this) == DialogResult.OK) Close();
     }
 
-    private void Preferences(bool pickPlayer)
+    private void Preferences(bool pickPlayer, bool skins = false)
     {
         if (pickPlayer)
         {
             ChoosePlayer(this);
             return;
         }
-        using var dialog = new PreferencesForm(this, _store);
+        using var dialog = new PreferencesForm(this, _store, skins);
         if (dialog.ShowDialog(this) == DialogResult.Abort)
         {
             try { _store.Forget(); }
@@ -67,10 +67,11 @@ internal sealed partial class PlayerForm
             Configure(picker.Result);
     }
 
-    public void Configure(Profile result, bool reloadSkin = false)
+    public void Configure(Profile result)
     {
         var reconnect = _profile.Server != result.Server || _profile.Token != result.Token || EntityId != result.EntityId;
-        if (!reconnect && result.Zoom == Zoom && !reloadSkin && _profile.View == result.View)
+        var skinChanged = result.View != _profile.View || result.SkinFile != _profile.SkinFile;
+        if (!reconnect && result.Zoom == Zoom && !skinChanged)
         {
             if (!result.ShowLibrary && _library != null) result = result with { Playlist = _library.Position };
             Save(result);
@@ -78,11 +79,11 @@ internal sealed partial class PlayerForm
             else if (_library == null) OpenLibrary();
             return;
         }
-        if (result.View != _profile.View || reloadSkin)
+        if (skinChanged)
         {
             try
             {
-                _skin = ClassicSkin.Load(result.View == PlayerView.Custom ? SkinArchive.ReadFile(_store.SkinPath) : null);
+                _skin = ClassicSkin.Load(result.View == PlayerView.Custom ? SkinArchive.ReadFile(_store.SkinPath(result.SkinFile)) : null);
                 _display = new(_skin, _surface.Pixels);
             }
             catch (Exception)
@@ -126,13 +127,18 @@ internal sealed partial class PlayerForm
             _library?.Dispose();
             _library = null;
         }
-        _audio?.Close();
-        if (profile.Zoom != Zoom) _titleAt = Environment.TickCount64;
+        if (reconnect) _audio?.Close();
+        if (profile.Zoom != Zoom)
+        {
+            _titleShift = 0;
+            _titleAt = Environment.TickCount64;
+        }
         Save(profile);
         SetSize(profile.Zoom, _shade ? 14 : 116);
         Region = _skin.CreateRegion(Zoom, _shade);
         _library?.ApplyAppearance(_skin, profile.Zoom);
-        if (layout.Audio != null) OpenAudio(layout.Audio);
+        if (_audio != null) _audio.ApplyAppearance(_skin, profile.Zoom);
+        else if (layout.Audio != null) OpenAudio(layout.Audio);
         if (profile.ShowLibrary && _library == null) OpenLibrary(layout.Library);
         FitWindows();
         if (OwnedForms.OfType<PreferencesForm>().FirstOrDefault() is { } dialog) dialog.Activate();
@@ -162,6 +168,13 @@ internal sealed partial class PlayerForm
     {
         base.OnFormClosing(e);
         if (!SignedOut && !e.Cancel) Save(_profile with { Layout = CurrentLayout(), Playlist = _library?.Position ?? _profile.Playlist });
+    }
+
+    private void ToggleQueue()
+    {
+        if (_library == null && ActiveQueue == null) { ShowStatus("No active queue"); return; }
+        OpenLibrary();
+        _library?.ToggleQueue();
     }
 
     private void OpenLibrary(PanelLayout? layout = null)

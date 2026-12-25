@@ -23,6 +23,7 @@ internal sealed partial class PlayerForm : ClassicWindow
     private bool _refreshing;
     private long _positionAt;
     private long _titleAt;
+    private int _titleShift;
     private string _title = "Connecting...";
     private string _status = "";
     private long _statusUntil;
@@ -214,9 +215,15 @@ internal sealed partial class PlayerForm : ClassicWindow
 
     private static string TimeText(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
 
+    private int TitleOffset(long now) => _titleGrab.HasValue ? _titleShift :
+        _titleShift + (int)(Math.Max(0, now - _titleAt - 800) / 45 % int.MaxValue);
+
     private void SetTitle(string title)
     {
         if (_title == title) return;
+        if (_titleDragged) _pressed = null;
+        ReleaseTitle();
+        _titleShift = 0;
         _title = title;
         _titleAt = Environment.TickCount64;
         Text = $"{title} - HassAmp";
@@ -265,7 +272,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             _seek.HasValue ? $"Seek to: {TimeText(_seek.Value)} / {TimeText(duration ?? 0)}" :
             now < _statusUntil ? _status : _title;
         var scroll = Marquee && title == _title;
-        var offset = scroll ? (int)(Math.Max(0, now - _titleAt - 800) / 45 % int.MaxValue) : 0;
+        var offset = scroll ? TitleOffset(now) : 0;
         var drawn = _skin.DrawText(_surface.Pixels, title, TitleLeft, 27, TitleLength, offset);
         if (_analyzer.HasFrame)
             _display.DrawMeter(_surface.Pixels, 275, 24, 43, 75, _analyzer, _profile.Visualization == 1);
@@ -289,7 +296,8 @@ internal sealed partial class PlayerForm : ClassicWindow
                     using var format = StringFormat.GenericTypographic;
                     var width = (int)Math.Ceiling(canvas.MeasureString(title, _titleFont, PointF.Empty, format).Width);
                     strip.Width = width + 2;
-                    strip.X -= offset % (width + 24);
+                    var cycle = width + 24;
+                    strip.X -= (offset % cycle + cycle) % cycle;
                     PixelSurface.Line(canvas, title, _titleFont, strip, color);
                     strip.X += width + 24;
                     PixelSurface.Line(canvas, title, _titleFont, strip, color);

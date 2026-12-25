@@ -60,6 +60,34 @@ public sealed class ConnectionTests
     }
 
     [Fact]
+    public void SwitchingSkinsKeepsOlderImportsAndHandlesDuplicateNames()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new ProfileStore(directory.FullName);
+            var legacy = Path.Combine(directory.FullName, "classic.wsz");
+            File.WriteAllBytes(legacy, [1]);
+            Assert.Equal(legacy, store.SkinPath(null));
+            Assert.Equal("blue.wsz", store.SaveSkin("blue.wsz", [2]));
+            Assert.Equal("blue.wsz", store.SaveSkin("blue.wsz", [2]));
+            var second = store.SaveSkin("blue.wsz", [3]);
+            Assert.Equal("blue (2).wsz", second);
+            store.SaveSkin("dark.ZIP", [4]);
+            Assert.Equal([null, second, "blue.wsz", "dark.ZIP"], store.SkinFiles());
+            store.Save(new Profile(new Uri("https://ha.example/"), "test", "media_player.study", PlayerView.Custom)
+                { SkinFile = second });
+            var saved = Assert.IsType<Profile>(store.Load());
+            Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(store.SkinPath(saved.SkinFile)));
+            Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(store.SkinPath("blue.wsz")));
+            Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(legacy));
+            Assert.Throws<InvalidDataException>(() => store.SaveSkin(@"..\classic.wsz", [5]));
+            Assert.Throws<InvalidDataException>(() => store.SaveSkin("connection.dat", [5]));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
     public void RemembersDetachedAndDockedWindows()
     {
         var directory = Directory.CreateTempSubdirectory();

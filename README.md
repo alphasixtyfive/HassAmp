@@ -17,6 +17,7 @@ Pick a room and play something. The music comes out of the speaker in that room.
 
 Drag the playlist by its title bar to the top right corner of the player.
 It snaps into place and moves with the player. You can dock it underneath too.
+Drag a long song title to read it. Press **Alt+S** to load or switch classic skins.
 
 Press **Ctrl+F1** and click **Check for updates**. Choose **Install** to
 restart with the new version. Your settings and taskbar pin stay put.
@@ -31,8 +32,8 @@ Set up the [Music Assistant integration](https://www.home-assistant.io/integrati
 If your speaker appears twice, pick the **Music Assistant** version and
 start a track from its library.
 
-With the playlist open, **Ctrl+Q** switches between the library and the
-playing queue. White marks the current song. Blue marks your selection.
+Click **[Queue]** in the library or press **Ctrl+Q** from the player.
+Press it again to go back. White marks the current song. Blue marks your selection.
 Press **J**, type part of the artist or title, then hit Enter to jump.
 
 ![Jump to File showing all the Prodigy tracks in the queue](screenshots/jump.png)

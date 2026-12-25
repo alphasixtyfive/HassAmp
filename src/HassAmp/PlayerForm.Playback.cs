@@ -22,6 +22,9 @@ internal sealed partial class PlayerForm
             case "Menu": ShowMenu(new Point(6 * Zoom, 13 * Zoom)); break;
             case "About": ShowAbout(); break;
             case "Settings": Preferences(false); break;
+            case "Queue": ToggleQueue(); break;
+            case "Skins": Preferences(false, true); break;
+            case "Title":
             case "Choose": Preferences(true); break;
             case "Options":
                 if (_audio != null) _audio.Close();

@@ -6,7 +6,8 @@ internal sealed partial class LibraryForm
 {
     private const int DefaultHeight = 203;
     private const int RowHeight = 12;
-    private int RowTop => _page?.QueueId != null && !_query.Visible ? 20 : 33;
+    private int RowTop => ShowingQueue && !_query.Visible ? 20 : 33;
+    private bool ShowQueueLink => _canBrowse && !_query.Visible && !ShowingQueue && _player.ActiveQueue != null;
     private static readonly string[] Actions = ["Add", "Remove", "Select", "Settings", "Options"];
     private static readonly string[] Transport = ["Previous", "Play", "Pause", "Stop", "Next", "Eject"];
     private Classic.PixelSurface _surface = new(DefaultHeight);
@@ -209,7 +210,8 @@ internal sealed partial class LibraryForm
             if (string.IsNullOrWhiteSpace(title)) title = _page?.Entry?.Title;
             var root = _history.Count == 0 && _page?.Entry == null;
             var prompt = _query.Visible ? (CanSearch ? "Search" : "Filter") : root ? "Music library" : $"[..] {title}";
-            Line(prompt, 15, 20, _query.Visible ? 34 : 193 + Extra, _current);
+            Line(prompt, 15, 20, _query.Visible ? 34 : (ShowQueueLink ? 154 : 193) + Extra, _current);
+            if (ShowQueueLink) Line("[Queue]", 171 + Extra, 20, 40, _current);
             if (_canBrowse)
                 Line(_query.Visible ? "[Clear]" : CanSearch ? "[Search]" : "[Filter]", 213 + Extra, 20, 42, _current);
         }
@@ -273,6 +275,7 @@ internal sealed partial class LibraryForm
             if (y < RowTop)
             {
                 if (right >= 211 && _canBrowse) return _query.Visible ? "Back" : "Find";
+                if (right >= 169 && ShowQueueLink) return "Queue";
                 return _history.Count > 0 || _page?.Entry != null || _query.Visible ? "Back" : null;
             }
             if (!_canBrowse && _player.Playback != null && y < RowTop + RowHeight && x >= 97) return "Choose";

@@ -13,7 +13,7 @@ internal sealed partial class AudioForm : ClassicWindow
     private static readonly Rectangle InputField = new(81, 50, 179, 16);
     private static readonly Rectangle ModeField = new(81, 82, 179, 16);
     private readonly PlayerForm _player;
-    private readonly ClassicSkin _skin;
+    private ClassicSkin _skin;
     private readonly PixelSurface _surface = new(116);
     private readonly Font _fieldFont;
     private bool _shade;
@@ -33,6 +33,14 @@ internal sealed partial class AudioForm : ClassicWindow
     }
 
     public bool Shaded => _shade;
+
+    public void ApplyAppearance(ClassicSkin skin, int zoom)
+    {
+        _skin = skin;
+        SetSize(zoom, _shade ? 14 : 116);
+        ApplyWindowShape();
+        Invalidate();
+    }
 
     private void ApplyWindowShape()
     {

@@ -66,6 +66,8 @@ public static class TestWindow {
             if ((pixels[(y*width+248)*scale] & 0xffffff) != 0x8d7138)
                 throw new Exception("The player list scrollbar is missing or out of sync.");
         }
+        if (view == "graphicAfterZoom" && (pixels[(22*width+45)*scale] & 0xffffff) != 0x00d600)
+            throw new Exception("Changing size switched off AUTO.");
         if (view == "player" || view == "paused") {
             int bass = pixels[(58*width+32)*scale] & 0xffffff;
             int treble = pixels[(58*width+96)*scale] & 0xffffff;
@@ -287,7 +289,7 @@ $server = Start-Job -ArgumentList $work -ScriptBlock {
                         if ($command.command -eq 'config/players/dsp/save') {
                             $dsp = $command.args.config
                             $curve = $dsp.filters[1].bands
-                            $message = "DSP $($dsp.enabled) $($curve.Count) $($curve[0].gain)"
+                            $message = "DSP $($dsp.enabled) $($curve.Count) $($curve[0].gain) $($curve[9].gain)"
                             [IO.File]::AppendAllText((Join-Path $folder 'requests'), $message + [Environment]::NewLine)
                         }
                         $data = if ($command.command -eq 'players/get') {
@@ -641,6 +643,11 @@ try {
     Wait-Request 'waveform study-queue'
     Start-Sleep -Milliseconds 350
     Save-View $main player
+    [void][TestWindow]::PostMessage($main,0x201,1,((60 -shl 16) + 224))
+    [void][TestWindow]::PostMessage($main,0x200,1,((60 -shl 16) + 510))
+    [void][TestWindow]::PostMessage($main,0x202,0,((60 -shl 16) + 510))
+    Start-Sleep -Milliseconds 180
+    Save-View $main dragged
     $menu = Open-SkinMenu $main 10 7
     $menuBounds = Get-Box $menu
     Invoke-Skin $menu 44 ([int](($menuBounds[3] - $menuBounds[1]) * 0.45))
@@ -772,9 +779,17 @@ try {
     Wait-Request 'media_player/browse_media'
     Start-Sleep -Milliseconds 200
     Save-View $pl library
-    Invoke-Skin $pl 166 178
+    Invoke-Skin $pl 185 25
     Wait-Request 'player_queues/items'
     Save-View $pl queue
+    Invoke-Skin $pl 166 178
+    Invoke-Skin $pl 268 7
+    $menu = Open-SkinMenu $main 10 7
+    Invoke-Skin $menu 44 59
+    $pl = Wait-Window 'HassAmp Playlist'
+    [void](Wait-For { ([IO.File]::ReadAllLines((Join-Path $work 'requests')) -match 'player_queues/items').Count -ge 2 } 'opening queue with playlist closed')
+    Start-Sleep -Milliseconds 160
+    Save-View $pl directqueue
     Invoke-Skin $main 251 62
     Invoke-Skin $main 251 62
     $pl = Wait-Window 'HassAmp Playlist'
@@ -951,7 +966,9 @@ try {
     Write-Host 'Verified sound mode selection'
     Invoke-Skin $main 248 7
     [void](Wait-For { [TestWindow]::IsIconic($main) } 'minimize')
-    [void][TestWindow]::ShowWindow($main,9)
+    $duplicate = Start-Process -FilePath $AppPath -WindowStyle Hidden -PassThru
+    if (!$duplicate.WaitForExit(8000) -or $duplicate.ExitCode) { throw 'Second launch did not exit cleanly.' }
+    [void](Wait-For { ![TestWindow]::IsIconic($main) } 'second launch restoring player')
     [void](Wait-For { [TestWindow]::IsWindowVisible($pl) -and [TestWindow]::IsWindowVisible($eq) } 'restore')
     Invoke-Skin $eq 268 7
     [IO.File]::WriteAllText((Join-Path $work 'dsp'), 'available')
@@ -963,16 +980,28 @@ try {
     $menu = Open-SkinMenu $eq 239 24
     Save-View $menu presets
     $rect = Get-Box $menu
-    Invoke-Skin $menu 35 ([int](($rect[3]-$rect[1])*3/16))
+    Invoke-Skin $menu 35 ([int](($rect[3]-$rect[1])*3/32))
     Wait-Request 'DSP True 10 4'
     Save-View $eq graphic
+    Invoke-Skin $eq 52 24
+    Invoke-Skin $main 14 50
+    Check-Size $eq 275 116
+    Invoke-Skin $main 7 25
+    Check-Size $eq 550 232
+    Save-View $eq graphicAfterZoom
+    foreach ($preset in @(@(4,6,0),@(5,5,5),@(6,0,-5),@(7,6,-6))) {
+        $menu = Open-SkinMenu $eq 239 24
+        Invoke-Skin $menu 35 ([int](($rect[3]-$rect[1])*(2*$preset[0]+1)/32))
+        Wait-Request "DSP True 10 $($preset[1]) $($preset[2])"
+        Save-View $eq "preset$($preset[0])"
+    }
     Invoke-Skin $eq 268 7
     Write-Host 'Verified graphic equalizer and preset changes'
     Invoke-Skin $pl 268 7
     $menu = Open-SkinMenu $main 10 7
     Save-View $menu menu
     $menuBounds = Get-Box $menu
-    Invoke-Skin $menu 44 ([int](($menuBounds[3] - $menuBounds[1]) * 0.17))
+    Invoke-Skin $menu 44 ([int](($menuBounds[3] - $menuBounds[1]) * 0.21))
     Wait-Request 'autoplay False'
     $menu = Open-SkinMenu $main 10 7
     Invoke-Skin $menu 44 26
@@ -986,6 +1015,8 @@ try {
     Save-View $main wave
     if ($SkinPath) {
         Copy-Item -LiteralPath $SkinPath -Destination (Join-Path $work 'classic.wsz')
+        $skins = New-Item -ItemType Directory -Path (Join-Path $work 'Skins')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/HassAmp/Assets/base-2.91.wsz') -Destination $skins.FullName
         Invoke-Skin $main 14 26
         $prefs = Wait-Window 'HassAmp Preferences'
         Invoke-Preference 44 87 -Select
@@ -996,6 +1027,8 @@ try {
         Invoke-Skin $main 14 26
         $prefs = Wait-Window 'HassAmp Preferences'
         Invoke-Preference 44 87 -Select
+        Invoke-Preference 215 100 -Select
+        Save-View $main secondSkin
         Invoke-Preference 215 71 -Select
         Invoke-Preference 62 300
     }

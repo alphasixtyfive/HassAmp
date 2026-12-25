@@ -36,8 +36,6 @@ public sealed record MediaPlayerState(string EntityId, string Name, string State
     public string? SeriesTitle { get; init; }
     public string? Channel { get; init; }
     public string? AppName { get; init; }
-    public string? Artwork { get; init; }
-    public string? LocalArtwork { get; init; }
     public double? Duration { get; init; }
     public double? Position { get; init; }
     public DateTimeOffset? PositionUpdatedAt { get; init; }

@@ -27,7 +27,8 @@ internal sealed record Profile(Uri Server, string Token, string EntityId, Player
     public int Visualization { get; init; }
     public WindowLayout? Layout { get; init; }
     public bool ShowLibrary { get; init; }
-    public string? SkinName { get; init; }
+    public string? SkinName { get; init; } // Label for the original classic.wsz import
+    public string? SkinFile { get; init; }
     public int LibraryWidth { get; init; } = 275;
     public int LibraryHeight { get; init; } = 203;
 
@@ -37,7 +38,8 @@ internal sealed record Profile(Uri Server, string Token, string EntityId, Player
 internal sealed class ProfileStore(string directory)
 {
     private readonly string _path = Path.Combine(directory, "connection.dat");
-    public string SkinPath { get; } = Path.Combine(directory, "classic.wsz");
+    private readonly string _skins = Path.Combine(directory, "Skins");
+    private readonly string _legacySkin = Path.Combine(directory, "classic.wsz");
 
     public Profile? Load()
     {
@@ -72,11 +74,44 @@ internal sealed class ProfileStore(string directory)
         finally { CryptographicOperations.ZeroMemory(plain); }
     }
 
-    public void SaveSkin(byte[] archive) => ReplaceFile(SkinPath, archive);
-
-    private void ReplaceFile(string path, byte[] bytes)
+    public string SkinPath(string? name)
     {
-        Directory.CreateDirectory(directory);
+        if (name == null) return _legacySkin;
+        if (name != Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            Path.GetExtension(name).ToLowerInvariant() is not (".wsz" or ".zip"))
+            throw new InvalidDataException("Invalid skin name.");
+        return Path.Combine(_skins, name);
+    }
+
+    public IEnumerable<string?> SkinFiles()
+    {
+        if (File.Exists(_legacySkin)) yield return null;
+        if (!Directory.Exists(_skins)) yield break;
+        foreach (var path in Directory.EnumerateFiles(_skins).Order(StringComparer.OrdinalIgnoreCase))
+            if (Path.GetExtension(path).ToLowerInvariant() is ".wsz" or ".zip")
+                yield return Path.GetFileName(path);
+    }
+
+    public string SaveSkin(string name, byte[] archive)
+    {
+        var candidate = name;
+        for (int i = 2; ; i++)
+        {
+            var path = SkinPath(candidate);
+            if (!File.Exists(path))
+            {
+                ReplaceFile(path, archive);
+                return candidate;
+            }
+            if (new FileInfo(path).Length == archive.Length && archive.AsSpan().SequenceEqual(File.ReadAllBytes(path)))
+                return candidate;
+            candidate = $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}";
+        }
+    }
+
+    private static void ReplaceFile(string path, byte[] bytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         File.WriteAllBytes(temp, bytes);
         File.Move(temp, path, overwrite: true);

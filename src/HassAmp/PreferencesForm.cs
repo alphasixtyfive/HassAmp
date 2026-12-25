@@ -12,7 +12,7 @@ internal sealed class PreferencesForm : PreferencesWindow
     private readonly Font _bold;
     private Profile Settings => _player.Settings;
 
-    public PreferencesForm(PlayerForm player, ProfileStore store)
+    public PreferencesForm(PlayerForm player, ProfileStore store, bool skins)
     {
         _player = player;
         _store = store;
@@ -30,11 +30,11 @@ internal sealed class PreferencesForm : PreferencesWindow
         var general = _tree.Nodes.Add("General Preferences");
         general.Nodes.Add("Playback");
         general.Nodes.Add("Playlist");
-        _tree.Nodes.Add("Skins");
+        var skinPage = _tree.Nodes.Add("Skins");
         _tree.Nodes.Add("Home Assistant");
         _tree.ExpandAll();
         _tree.AfterSelect += (_, _) => ShowPage();
-        _tree.SelectedNode = general;
+        _tree.SelectedNode = skins ? skinPage : general;
         ActiveControl = _tree;
     }
 
@@ -72,15 +72,12 @@ internal sealed class PreferencesForm : PreferencesWindow
         Radio(size, "Zoom2", "&Double", 104, 21, 80, Settings.Zoom == 2, () => SetZoom(2));
         Radio(size, "Zoom3", "&Triple", 197, 21, 84, Settings.Zoom == 3, () => SetZoom(3));
 
-        var options = Group("Window options", 165, 114);
+        var options = Group("Window options", 165, 92);
         Check(options, "AlwaysOnTop", "&Always on top", 17, Settings.AlwaysOnTop,
             value => _player.Configure(Settings with { AlwaysOnTop = value }));
         Check(options, "ScrollTitle", "Scroll &song titles", 39, Settings.ScrollTitle,
             value => _player.Configure(Settings with { ScrollTitle = value }));
-        Check(options, "ShowLibrary", "Show &playlist window", 61, Settings.ShowLibrary,
-            value => _player.Configure(Settings with { ShowLibrary = value }));
-
-        Check(options, "TrayIcon", "Show an icon in the system &tray", 83, Settings.TrayIcon,
+        Check(options, "TrayIcon", "Show an icon in the system &tray", 61, Settings.TrayIcon,
             value => _player.Configure(Settings with { TrayIcon = value }));
 
         void SetZoom(int zoom) => _player.Configure(Settings with { Zoom = zoom });
@@ -123,9 +120,9 @@ internal sealed class PreferencesForm : PreferencesWindow
         Label(list, "Drag the right or bottom edge to resize the library. Drag the corner to change both dimensions.", 12, 39, 272, 40);
         Button(list, "ResetSize", "&Reset window size", 12, 85, 126, _player.ResetLibrarySize);
 
-        var keys = Group("Playlist shortcuts", 163, 101);
-        Label(keys, "Find music\r\nOpen folder or play track\r\nBack\r\nRefresh folder", 12, 18, 170, 72);
-        Label(keys, "Ctrl+F\r\nEnter\r\nBackspace\r\nF5", 199, 18, 84, 72);
+        var keys = Group("Playlist shortcuts", 163, 117);
+        Label(keys, "Find music\r\nOpen folder or play track\r\nBack\r\nRefresh folder\r\nLibrary or queue", 12, 18, 170, 88);
+        Label(keys, "Ctrl+F\r\nEnter\r\nBackspace\r\nF5\r\nCtrl+Q", 199, 18, 84, 88);
     }
 
     private void Skins()
@@ -137,22 +134,22 @@ internal sealed class PreferencesForm : PreferencesWindow
         };
         _page.Controls.Add(list);
         list.Items.Add("Winamp Classic");
-        if (File.Exists(_store.SkinPath)) list.Items.Add(Settings.SkinName ?? "Imported skin");
-        list.SelectedIndex = Settings.View == PlayerView.Custom && list.Items.Count > 1 ? 1 : 0;
+        var files = _store.SkinFiles().ToList();
+        foreach (var file in files) list.Items.Add(file ?? Settings.SkinName ?? "Imported skin");
+        int SelectedSkin() => Settings.View == PlayerView.Classic ? 0 :
+            files.FindIndex(file => string.Equals(file, Settings.SkinFile, StringComparison.OrdinalIgnoreCase)) + 1;
+        list.SelectedIndex = SelectedSkin();
         const string hint = "Select a skin to use it immediately.";
         var status = Label(_page, hint, 2, 187, 292, 34);
         list.SelectedIndexChanged += (_, _) =>
         {
-            if (list.SelectedIndex < 0) return;
-            var view = list.SelectedIndex == 0 ? PlayerView.Classic : PlayerView.Custom;
-            if (view == Settings.View) return;
-            _player.Configure(Settings with { View = view });
-            if (Settings.View == view) status.Text = hint;
-            else
-            {
-                status.Text = "Could not open the selected skin.";
-                list.SelectedIndex = 0;
-            }
+            int index = list.SelectedIndex;
+            if (index < 0 || index == SelectedSkin()) return;
+            _player.Configure(index == 0
+                ? Settings with { View = PlayerView.Classic, SkinFile = null }
+                : Settings with { View = PlayerView.Custom, SkinFile = files[index - 1] });
+            status.Text = index == SelectedSkin() ? hint : "Could not open the selected skin.";
+            list.SelectedIndex = SelectedSkin();
         };
         Button(_page, "Browse", "&Load skin...", 0, 225, 101, () =>
         {
@@ -166,11 +163,8 @@ internal sealed class PreferencesForm : PreferencesWindow
             {
                 var bytes = SkinArchive.ReadFile(dialog.FileName);
                 ClassicSkin.Load(bytes);
-                _store.SaveSkin(bytes);
-                _player.Configure(Settings with
-                {
-                    View = PlayerView.Custom, SkinName = Path.GetFileName(dialog.FileName)
-                }, reloadSkin: true);
+                var file = _store.SaveSkin(Path.GetFileName(dialog.FileName), bytes);
+                _player.Configure(Settings with { View = PlayerView.Custom, SkinFile = file });
                 ShowPage();
             }
             catch (Exception) { status.Text = "Could not open that skin. Choose a classic .wsz or .zip file."; }

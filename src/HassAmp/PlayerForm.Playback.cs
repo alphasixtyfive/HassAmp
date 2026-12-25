@@ -16,6 +16,7 @@ internal sealed partial class PlayerForm
             case "Shade":
                 _shade = !_shade;
                 SetSize(Zoom, _shade ? 14 : 116);
+                Region = _skin.CreateRegion(Zoom, _shade);
                 FitWindows();
                 break;
             case "Menu": ShowMenu(new Point(6 * Zoom, 13 * Zoom)); break;

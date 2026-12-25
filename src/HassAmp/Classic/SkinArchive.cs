@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.IO.Compression;
 
 namespace HassAmp.Classic;
@@ -23,16 +24,89 @@ internal static class SkinArchive
         return bytes;
     }
 
-    public static Dictionary<string, int> ReadColors(byte[] bytes)
+    private static string[] ReadLines(byte[] bytes, string name, int limit = 8192)
     {
-        var colors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         using var zip = new ZipArchive(new MemoryStream(bytes, writable: false));
-        var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals("pledit.txt", StringComparison.OrdinalIgnoreCase));
-        if (entry is not { Length: > 0 and <= 8192 }) return colors;
+        var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (entry == null || entry.Length == 0 || entry.Length > limit) return [];
         using var stream = entry.Open();
         var data = new byte[entry.Length];
         stream.ReadExactly(data);
-        foreach (var line in System.Text.Encoding.ASCII.GetString(data).Split('\n'))
+        return System.Text.Encoding.ASCII.GetString(data).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    public static void ReadVisualizerColors(byte[] bytes, Span<uint> colors)
+    {
+        // Keep the base color for any missing or malformed slot.
+        var slot = 0;
+        foreach (var line in ReadLines(bytes, "viscolor.txt"))
+        {
+            if (slot >= colors.Length) break;
+            var rgb = line.Split('/', 2)[0].Trim();
+            if (rgb.Length == 0 || rgb.StartsWith(';')) continue;
+            var fields = rgb.Split(',', 4);
+            if (fields.Length >= 3 && byte.TryParse(fields[0], out var red) &&
+                byte.TryParse(fields[1], out var green) && byte.TryParse(fields[2], out var blue))
+                colors[slot] = 0xff000000u | (uint)(red << 16 | green << 8 | blue);
+            slot++;
+        }
+    }
+
+    public static Dictionary<string, List<Point[]>> ReadRegions(byte[] bytes)
+    {
+        var masks = new Dictionary<string, List<Point[]>>(StringComparer.OrdinalIgnoreCase);
+        var section = "";
+        var counts = "";
+        var points = "";
+        foreach (var raw in ReadLines(bytes, "region.txt", 65536))
+        {
+            var line = raw.Split(';', 2)[0].Trim();
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1].Trim().ToLowerInvariant();
+                counts = points = "";
+                continue;
+            }
+            if (section is not ("normal" or "windowshade" or "equalizer" or "equalizerws")) continue;
+            var parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2) continue;
+            if (parts[0].Equals("NumPoints", StringComparison.OrdinalIgnoreCase)) counts = parts[1];
+            if (parts[0].Equals("PointList", StringComparison.OrdinalIgnoreCase)) points = parts[1];
+            if (counts.Length == 0 || points.Length == 0) continue;
+            var polygons = ReadPolygons(counts, points);
+            if (polygons.Count > 0) masks.TryAdd(section, polygons);
+            section = "";
+        }
+        return masks;
+    }
+
+    private static List<Point[]> ReadPolygons(string counts, string points)
+    {
+        // One count per polygon, followed by all the x,y pairs on a single line.
+        char[] separators = [',', ' ', '\t'];
+        var coordinates = points.Split(separators, StringSplitOptions.RemoveEmptyEntries);
+        if (coordinates.Length > 8192) return [];
+        var polygons = new List<Point[]>();
+        var i = 0;
+        foreach (var size in counts.Split(separators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!int.TryParse(size, out var count) || count < 3 || count > (coordinates.Length - i) / 2) return [];
+            var polygon = new Point[count];
+            for (var j = 0; j < count; j++)
+            {
+                if (!int.TryParse(coordinates[i++], out var x) || x is < 0 or > 275 ||
+                    !int.TryParse(coordinates[i++], out var y) || y is < 0 or > 1024) return [];
+                polygon[j] = new(x, y);
+            }
+            polygons.Add(polygon);
+        }
+        return i == coordinates.Length ? polygons : [];
+    }
+
+    public static Dictionary<string, int> ReadColors(byte[] bytes)
+    {
+        var colors = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in ReadLines(bytes, "pledit.txt"))
         {
             var parts = line.Split('=', 2);
             if (parts.Length != 2) continue;

@@ -18,21 +18,6 @@ public sealed class VisualizerTests
         Assert.Equal(found ? addon : null, HaClient.FindMusicAssistant(panels));
     }
 
-    [Theory]
-    [InlineData("radio", "https://fm.example.org/stream", true)]
-    [InlineData("track", "https://fm.example.org/stream", false)]
-    [InlineData("radio", "https://fm.example.org/stream?key=123", false)]
-    [InlineData("radio", "file:///music.mp3", false)]
-    [InlineData("radio", "http://127.0.0.1/music", false)]
-    [InlineData("radio", "http://music.local/music", false)]
-    [InlineData("radio", "https://user@fm.example.org/music", false)]
-    public void OnlyUsesDirectRadioStreams(string type, string url, bool allowed)
-    {
-        var media = new { media_type = type, provider_mappings = new[] { new { provider_domain = "builtin", item_id = url } } };
-        var queue = JsonSerializer.SerializeToElement(new { queue_id = "test", active = true, current_item = new { media_item = media } });
-        Assert.Equal(allowed ? url : null, HaClient.ReadQueueInfo(queue, "test")!.RadioStream?.AbsoluteUri);
-    }
-
     [Fact]
     public void ReadsTheSelectedQueueFormatAndRecommendation()
     {

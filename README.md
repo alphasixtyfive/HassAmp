@@ -58,10 +58,10 @@ peaks and falloff speed.
 
 ![The oscilloscope follows the playing track](screenshots/oscilloscope.png)
 
-Some radio stations send no waveform. For a direct public MP3 stream,
-HassAmp can open a silent copy on your PC. It uses extra bandwidth and
-can be a few seconds out of sync. Turn it off in **Preferences → Playback**.
-HassAmp never uses the microphone.
+**Radio on Sendspin** can show bars even when MilkDrop has no waveform.
+HassAmp briefly appears as a display in the room while you listen. It draws
+the bars on the speaker’s playback clock without opening the station again.
+You can turn this off in **Preferences → Playback**.
 
 ## Build
 

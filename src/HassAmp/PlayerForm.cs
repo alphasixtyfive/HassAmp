@@ -51,6 +51,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             SetSize(Zoom, _shade ? 14 : 116);
             Location = layout.Main;
         }
+        Region = _skin.CreateRegion(Zoom, _shade);
         if (TopMost != profile.AlwaysOnTop) TopMost = profile.AlwaysOnTop;
         Shown += (_, _) =>
         {
@@ -68,7 +69,7 @@ internal sealed partial class PlayerForm : ClassicWindow
             _animation.Interval = _waveform != null ? 30 : Marquee ? 45 : 200;
             if (_waveform != null)
             {
-                _analyzer.Update(ReadVisualizerFrame());
+                ReadVisualizerFrame();
                 _library?.UpdateMeter();
             }
             if (_statusUntil > 0 && Environment.TickCount64 >= _statusUntil) _statusUntil = 0;
@@ -86,9 +87,9 @@ internal sealed partial class PlayerForm : ClassicWindow
     public string VisualizerStatus => _profile.Visualization == 2 ? "Visualization is off." :
         Playback?.MusicAssistantQueueId == null ? "Live visualization needs a Music Assistant queue." :
         _waveform == null ? "Play music in the selected room to see the live spectrum or waveform." :
-        _radio != null ? _radio.Error ?? "Silent radio stream on this PC. Timing may differ from the speaker." :
-        Playback?.IsLiveRadio == true && _profile.RadioMeter && ActiveQueue?.RadioStream == null && !_analyzer.HasFrame
-            ? "No waveform or public station URL for this stream." :
+        _radio != null ? _radio.Error ?? (_analyzer.HasFrame ? "Radio spectrum synced to Sendspin." : "Waiting for the Sendspin playback clock.") :
+        Playback?.IsLiveRadio == true && !_analyzer.HasFrame && _profile.Visualization == 1
+            ? "No radio waveform. Try the spectrum analyzer." :
         _waveform.Error ?? (_analyzer.HasFrame ? "Live audio from Music Assistant." :
             "Waiting for audio. Enable MilkDrop Visualizer in Music Assistant if needed.");
 
@@ -97,22 +98,25 @@ internal sealed partial class PlayerForm : ClassicWindow
         var queue = WindowState != FormWindowState.Minimized && _profile.Visualization != 2 && Playback is { State: "playing", IsMuted: not true }
             ? Playback.MusicAssistantQueueId : null;
         if (string.IsNullOrWhiteSpace(queue)) queue = null;
-        var station = queue != null && _profile.RadioMeter && Playback?.IsLiveRadio == true
-            ? ActiveQueue?.RadioStream : null;
-        if (_station != station || _waveform?.QueueId != queue)
+        if (_waveform?.QueueId == queue)
         {
-            StopRadio();
-            _station = station;
-            _analyzer.Update(null);
+            if (_radio != null && !UseSendspin)
+            {
+                StopRadio();
+                _analyzer.Update(null);
+                _library?.UpdateMeter();
+            }
+            return;
         }
-        if (_waveform?.QueueId == queue) return;
+        StopRadio();
+        _analyzer.Update(null);
         _waveform?.Dispose();
         _waveform = queue == null ? null : new PlaybackWaveform(Client, queue);
         _library?.UpdateMeter();
     }
 
     public void DrawPlaylistMeter(byte[] frame) =>
-        ClassicDisplay.DrawMeter(frame, 75, 3, 12, 71, _analyzer, _profile.Visualization == 1);
+        _display.DrawMeter(frame, 75, 3, 12, 71, _analyzer, _profile.Visualization == 1);
 
     public double? Elapsed
     {
@@ -264,7 +268,7 @@ internal sealed partial class PlayerForm : ClassicWindow
         var offset = scroll ? (int)(Math.Max(0, now - _titleAt - 800) / 45 % int.MaxValue) : 0;
         var drawn = _skin.DrawText(_surface.Pixels, title, TitleLeft, 27, TitleLength, offset);
         if (_analyzer.HasFrame)
-            ClassicDisplay.DrawMeter(_surface.Pixels, 275, 24, 43, 75, _analyzer, _profile.Visualization == 1);
+            _display.DrawMeter(_surface.Pixels, 275, 24, 43, 75, _analyzer, _profile.Visualization == 1);
         else if (state?.IsMuted == true) _skin.DrawText(_surface.Pixels, "Muted", 49, 48, 5);
         else if (state is { State: "off" or "standby" } && state.Supports(MediaPlayerFeatures.TurnOn))
             _skin.DrawText(_surface.Pixels, "Power on", 42, 48, 8);
@@ -318,7 +322,7 @@ internal sealed partial class PlayerForm : ClassicWindow
         var release = disposing && !IsDisposed;
         if (release)
         {
-            StopRadio();
+            DisconnectRadio();
             _tray?.Dispose();
             _fallback.Dispose();
             _animation.Dispose();

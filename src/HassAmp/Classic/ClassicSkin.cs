@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
@@ -9,6 +10,9 @@ internal sealed class ClassicSkin
     private readonly Dictionary<string, Sheet> _sheets = new(StringComparer.OrdinalIgnoreCase);
 
     private Dictionary<string, int> _colors = [];
+    private Dictionary<string, List<Point[]>> _regions = [];
+    private readonly uint[] _visualizer = new uint[24];
+    public ReadOnlySpan<uint> VisualizerColors => _visualizer;
 
     internal static byte[] BaseSkin { get; } = ReadBaseSkin();
 
@@ -27,6 +31,10 @@ internal sealed class ClassicSkin
         skin.LoadSheets(BaseSkin);
         var playlist = skin._sheets["pledit"];
         skin.SetCaptions();
+        // Custom TEXT.BMP may include gradients or artwork behind the letters.
+        // Keep the plain glyph mask for labels drawn directly onto controls.
+        skin._sheets["labels"] = skin._sheets["text"];
+        skin._sheets["eqpanel"] = skin._sheets["eqmain"];
         if (custom != null) skin.LoadSheets(custom);
         if (skin._sheets["pledit"] != playlist) skin._sheets.Remove("playlistTitle");
         return skin;
@@ -99,6 +107,8 @@ internal sealed class ClassicSkin
     {
         var images = SkinArchive.ReadImages(archive);
         _colors = SkinArchive.ReadColors(archive);
+        _regions = SkinArchive.ReadRegions(archive);
+        SkinArchive.ReadVisualizerColors(archive, _visualizer);
         if (!images.ContainsKey("nums_ex") && images.ContainsKey("numbers")) _sheets.Remove("nums_ex");
         foreach (var (name, bytes) in images)
         {
@@ -126,6 +136,26 @@ internal sealed class ClassicSkin
 
         if (!Fits("main", 275, 116) || !Fits("cbuttons", 136, 36))
             throw new InvalidDataException("The skin has an incomplete main window or playback buttons.");
+    }
+
+    public Region? CreateRegion(int zoom, bool shade, bool equalizer = false)
+    {
+        var section = equalizer ? (shade ? "EqualizerWS" : "Equalizer") : (shade ? "WindowShade" : "Normal");
+        if (!_regions.TryGetValue(section, out var polygons)) return null;
+
+        using var path = new GraphicsPath(FillMode.Winding);
+        foreach (var polygon in polygons) path.AddPolygon(polygon);
+        using var scale = new Matrix();
+        scale.Scale(zoom, zoom);
+        path.Transform(scale);
+
+        // Some generators include the EQ sprite sheet below the visible window.
+        var bounds = new Rectangle(0, 0, 275 * zoom, (shade ? 14 : 116) * zoom);
+        var region = new Region(path);
+        region.Intersect(bounds);
+        if (region.IsVisible(bounds)) return region;
+        region.Dispose();
+        return null;
     }
 
     public Color PlaylistColor(string key, Color fallback) =>
@@ -170,7 +200,7 @@ internal sealed class ClassicSkin
     // Reuse the bitmap alphabet on controls without painting a black rectangle behind it.
     private void DrawGlyph(byte[] frame, int x, int y, int left, int top, int ink, int stride)
     {
-        var sheet = _sheets["text"];
+        var sheet = _sheets["labels"];
         if (left + 5 > sheet.Width) return;
         var source = MemoryMarshal.Cast<byte, int>(sheet.Pixels.AsSpan());
         var target = MemoryMarshal.Cast<byte, int>(frame.AsSpan());
@@ -181,6 +211,8 @@ internal sealed class ClassicSkin
                 target[(row + y) * stride + x + column] = ink;
         }
     }
+
+    public int Height(string name) => _sheets.TryGetValue(name, out var sheet) ? sheet.Height : 0;
 
     public bool Fits(string name, int width, int height) =>
         _sheets.TryGetValue(name, out var sheet) && sheet.Width >= width && sheet.Height >= height;

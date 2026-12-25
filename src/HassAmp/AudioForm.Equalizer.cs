@@ -29,6 +29,7 @@ internal sealed partial class AudioForm
         var id = _player.Playback?.MusicAssistantQueueId;
         if (_equalizerPlayer == id) return;
         StopEqualizer();
+        ApplyWindowShape();
         _equalizerPlayer = id;
         if (string.IsNullOrEmpty(id)) return;
 
@@ -39,6 +40,7 @@ internal sealed partial class AudioForm
             var settings = await _player.Client.GetEqualizerAsync(id, token);
             if (token.IsCancellationRequested || settings?.Bands.Length != EqualizerSettings.Frequencies.Length) return;
             _equalizer = settings;
+            ApplyWindowShape();
             _pressed = _hover = null;
             Invalidate();
         }
@@ -68,6 +70,7 @@ internal sealed partial class AudioForm
         {
             _soundControls = controls;
             if (_shade) ToggleShade();
+            else ApplyWindowShape();
             Invalidate();
         }
     }
@@ -181,7 +184,7 @@ internal sealed partial class AudioForm
             var x = band < 0 ? 21 : 78 + 18 * band;
             var position = SliderPosition(Gain(settings, band));
             var index = (int)Math.Round((1 - position) * 27);
-            _skin.Draw(frame, "eqmain", x, 38, 14, 64, 13 + 15 * (index % 14), 164 + 65 * (index / 14));
+            _skin.Draw(frame, "eqmain", x, 38, 14, 63, 13 + 15 * (index % 14), 164 + 65 * (index / 14));
             var pressed = _pressed == "Gain" && _band == band;
             _skin.Draw(frame, "eqmain", x + 1, GainSlider.ThumbAt(position), 11, 11, 0, pressed ? 176 : 164);
         }

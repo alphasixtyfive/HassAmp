@@ -115,10 +115,11 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
         if (seconds is > -6000 and < 6000)
         {
             var total = (int)Math.Abs(seconds.Value);
-            var sheet = skin.Fits("nums_ex", 90, 13) ? "nums_ex" : "numbers";
+            var sheet = skin.Fits("nums_ex", 90, 1) ? "nums_ex" : "numbers";
+            var height = Math.Min(skin.Height(sheet), 13);
             if (seconds < 0)
             {
-                if (sheet == "nums_ex") skin.Draw(frame, sheet, 36, 26, 9, 13, 99);
+                if (skin.Fits(sheet, 108, height)) skin.Draw(frame, sheet, 36, 26, 9, height, 99);
                 else skin.Draw(frame, sheet, 38, 32, 5, 1, 20, 6);
             }
             Digit(48, total / 600);
@@ -126,7 +127,7 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
             Digit(78, total % 60 / 10);
             Digit(90, total % 10);
 
-            void Digit(int x, int value) => skin.Draw(frame, sheet, x, 26, 9, 13, value * 9);
+            void Digit(int x, int value) => skin.Draw(frame, sheet, x, 26, 9, height, value * 9);
         }
 
         skin.Draw(frame, "posbar", 16, 72, 248, 10);
@@ -137,16 +138,10 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
         skin.Draw(frame, "volume", Volume.ThumbAt(volume), 58, 14, 11, adjusting ? 0 : 15, 422);
     }
 
-    private static ReadOnlySpan<uint> BarColors =>
-    [
-        0xff188408, 0xff299400, 0xff319c08, 0xff39b510, 0xff32be10, 0xff29ce10, 0xff94de21, 0xffbdde29,
-        0xffd6b521, 0xffdea518, 0xffc67b08, 0xffd67300, 0xffd66600, 0xffd65a00, 0xffce2910, 0xffef3110
-    ];
-
-    private static void DrawWave(byte[] frame, int stride, SpectrumAnalyzer audio, int left, int top, int width, int amplitude)
+    private void DrawWave(byte[] frame, int stride, SpectrumAnalyzer audio, int left, int top, int width, int amplitude)
     {
         // VISCOLOR.TXT entries 18 through 22, from the center out.
-        ReadOnlySpan<uint> colors = [0xffffffff, 0xffd6d6de, 0xffb5bdbd, 0xffa0aaaf, 0xff949ca5];
+        var colors = skin.VisualizerColors[18..23];
         var pixels = MemoryMarshal.Cast<byte, uint>(frame.AsSpan());
         var previous = 0;
         for (var x = 0; x < width; x++)
@@ -160,7 +155,7 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
         }
     }
 
-    public static void DrawMeter(byte[] frame, int stride, int left, int top, int width,
+    public void DrawMeter(byte[] frame, int stride, int left, int top, int width,
         SpectrumAnalyzer audio, bool waveform)
     {
         if (!audio.HasFrame) return;
@@ -168,9 +163,10 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
         else DrawBars(frame, stride, audio, left, top, width, shade: false);
     }
 
-    private static void DrawBars(byte[] frame, int stride, SpectrumAnalyzer audio, int left, int top, int width, bool shade)
+    private void DrawBars(byte[] frame, int stride, SpectrumAnalyzer audio, int left, int top, int width, bool shade)
     {
         var pixels = MemoryMarshal.Cast<byte, uint>(frame.AsSpan());
+        var colors = skin.VisualizerColors;
         var pitch = audio.ThinBands ? 1 : shade ? 3 : 4;
         var barWidth = audio.ThinBands ? 1 : pitch - 1;
         var count = (width + pitch - 1) / pitch;
@@ -184,11 +180,11 @@ internal sealed class ClassicDisplay(ClassicSkin skin, byte[] frame)
             var height = (int)Math.Round(level / scale);
             var basePixel = (top + bottom) * stride + left + x;
             for (var i = 0; i < height; i++)
-                pixels.Slice(basePixel - i * stride, size).Fill(BarColors[i * scale]);
+                pixels.Slice(basePixel - i * stride, size).Fill(colors[17 - i * scale]);
 
             var marker = (int)Math.Round(peak / scale);
             if (marker > 0 && marker <= bottom)
-                pixels.Slice(basePixel - marker * stride, size).Fill(0xff969696);
+                pixels.Slice(basePixel - marker * stride, size).Fill(colors[23]);
         }
     }
 }

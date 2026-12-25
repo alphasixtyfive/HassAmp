@@ -27,11 +27,19 @@ internal sealed partial class AudioForm : ClassicWindow
         _player = player;
         _fieldFont = new Font("Tahoma", 10, FontStyle.Regular, GraphicsUnit.Pixel);
         _skin = skin;
+        ApplyWindowShape();
         Text = "HassAmp Sound Controls";
         Shown += (_, _) => SyncPlayback();
     }
 
     public bool Shaded => _shade;
+
+    private void ApplyWindowShape()
+    {
+        var shape = _skin.CreateRegion(Zoom, _shade, equalizer: true);
+        if (!_shade && !Graphic) shape?.Union(new Rectangle(0, 14 * Zoom, Width, 102 * Zoom));
+        Region = shape;
+    }
 
     private bool CanAdjustVolume => _player.Playback?.Supports(MediaPlayerFeatures.VolumeSet) == true;
     private bool CanMute => _player.Playback?.Supports(MediaPlayerFeatures.VolumeMute) == true;
@@ -82,7 +90,7 @@ internal sealed partial class AudioForm : ClassicWindow
             return;
         }
 
-        _skin.Draw(frame, "eqmain", 0, 0, 275, 116);
+        _skin.Draw(frame, Graphic ? "eqmain" : "eqpanel", 0, 0, 275, 116);
         _skin.Draw(frame, "eqmain", 0, 0, 275, 14, 0, ActiveWindow ? 134 : 149);
         if (down == "Close") _skin.Draw(frame, "eqmain", 264, 3, 9, 9, 0, 125);
         if (down == "Shade") _skin.Draw(frame, "eq_ex", 254, 3, 9, 9, 1, 47);
@@ -94,29 +102,29 @@ internal sealed partial class AudioForm : ClassicWindow
             return;
         }
 
-        // Extend a clean strip of the original background over the frequency markings.
-        for (var y = 16; y < 110; y++) _skin.Draw(frame, "eqmain", 7, y, 261, 1, 7, 90);
+        // The speaker controls have no matching sprites in an imported equalizer.
+        for (var y = 16; y < 110; y++) _skin.Draw(frame, "eqpanel", 7, y, 261, 1, 7, 90);
 
         var powered = state?.State is not ("off" or "standby" or "unavailable" or null);
-        _skin.Draw(frame, "eqmain", 14, 18, 26, 12, 10 + (powered ? 59 : 0) + (down == "Power" ? 118 : 0), 119);
+        _skin.Draw(frame, "eqpanel", 14, 18, 26, 12, 10 + (powered ? 59 : 0) + (down == "Power" ? 118 : 0), 119);
         var mute = 36 + (state?.IsMuted == true ? 59 : 0) + (down == "Mute" ? 118 : 0);
-        _skin.Draw(frame, "eqmain", 40, 18, 32, 12, mute, 119);
+        _skin.Draw(frame, "eqpanel", 40, 18, 32, 12, mute, 119);
         var shift = down == "Mute" ? 1 : 0;
-        for (var y = 0; y < 6; y++) _skin.Draw(frame, "eqmain", 49 + shift, 21 + y + shift, 20, 1, mute + 9, 121 + shift);
+        for (var y = 0; y < 6; y++) _skin.Draw(frame, "eqpanel", 49 + shift, 21 + y + shift, 20, 1, mute + 9, 121 + shift);
         Label("MUTE", 49 + shift, 21 + shift, 0x2f374d);
-        _skin.Draw(frame, "eqmain", 217, 18, 44, 12, 224, down == "Presets" ? 176 : 164);
+        _skin.Draw(frame, "eqpanel", 217, 18, 44, 12, 224, down == "Presets" ? 176 : 164);
 
         // The preamp adjusts the real device volume, expressed in percent.
         var index = (int)Math.Round(level * 27);
-        _skin.Draw(frame, "eqmain", 21, 38, 14, 64, 13 + 15 * (index % 14), 164 + 65 * (index / 14));
+        _skin.Draw(frame, "eqpanel", 21, 38, 14, 63, 13 + 15 * (index % 14), 164 + 65 * (index / 14));
         if (CanAdjustVolume || state?.Volume != null)
-            _skin.Draw(frame, "eqmain", 22, VolumeSlider.ThumbAt(1 - level), 11, 11, 0, _pressed == "Volume" ? 176 : 164);
+            _skin.Draw(frame, "eqpanel", 22, VolumeSlider.ThumbAt(1 - level), 11, 11, 0, _pressed == "Volume" ? 176 : 164);
         Label("VOL", 21, 103, CanAdjustVolume ? White : 0x868697);
         ReadOnlySpan<int> ticks = [39, 68, 98];
         foreach (var y in ticks)
         {
-            _skin.Draw(frame, "eqmain", 16, y, 5, 1, 16, y);
-            _skin.Draw(frame, "eqmain", 35, y, 5, 1, 35, y);
+            _skin.Draw(frame, "eqpanel", 16, y, 5, 1, 16, y);
+            _skin.Draw(frame, "eqpanel", 35, y, 5, 1, 35, y);
         }
         var scaleColor = CanAdjustVolume ? Gold : 0x868697;
         Label("100", 47, 37, scaleColor);
@@ -332,6 +340,7 @@ internal sealed partial class AudioForm : ClassicWindow
     {
         _shade = !_shade;
         SetSize(Zoom, _shade ? 14 : 116);
+        ApplyWindowShape();
     }
 
     protected override void Dispose(bool disposing)

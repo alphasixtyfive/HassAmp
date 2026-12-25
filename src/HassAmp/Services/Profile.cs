@@ -22,7 +22,7 @@ internal sealed record Profile(Uri Server, string Token, string EntityId, Player
     public bool ShowPeaks { get; init; } = true;
     public int AnalyzerSpeed { get; init; } = 2;
     public int PeakSpeed { get; init; } = 2;
-    public bool RadioMeter { get; init; } = true;
+    public bool SendspinBars { get; init; } = true;
     public PlaylistPosition? Playlist { get; init; }
     public int Visualization { get; init; }
     public WindowLayout? Layout { get; init; }

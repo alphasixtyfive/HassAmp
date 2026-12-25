@@ -87,6 +87,7 @@ internal sealed partial class PlayerForm
 
         if (reconnect)
         {
+            DisconnectRadio();
             _connection.Cancel();
             _connection.Dispose();
             _connection = new();
@@ -122,6 +123,7 @@ internal sealed partial class PlayerForm
         if (profile.Zoom != Zoom) _titleAt = Environment.TickCount64;
         Save(profile);
         SetSize(profile.Zoom, _shade ? 14 : 116);
+        Region = _skin.CreateRegion(Zoom, _shade);
         _library?.ApplyAppearance(_skin, profile.Zoom);
         if (layout.Audio != null) OpenAudio(layout.Audio);
         if (profile.ShowLibrary && _library == null) OpenLibrary(layout.Library);

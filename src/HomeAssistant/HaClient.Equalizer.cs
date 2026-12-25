@@ -88,7 +88,7 @@ public sealed partial class HaClient
             StringProperty(player, "active_group") != null || StringProperty(player, "synced_to") != null ||
             StringProperty(player, "active_source") is string source && source != playerId ||
             player.TryGetProperty("group_members", out var group) && group.ValueKind == JsonValueKind.Array &&
-            group.EnumerateArray().Any(member => member.GetString() != playerId)) return null;
+            group.EnumerateArray().Any(member => member.GetString() != playerId && member.GetString() != _displayId)) return null;
 
         using var dsp = await MusicAssistantAsync("config/players/dsp/get", args, ct);
         return JsonNode.Parse(dsp.RootElement.GetRawText()) as JsonObject;

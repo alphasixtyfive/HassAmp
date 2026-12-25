@@ -115,15 +115,24 @@ The oscilloscope draws the audio samples in time order. The spectrum analyzer
 splits those same samples into frequency bands. The peak markers hang briefly
 above the bars. Switching the EQ off leaves the visualizer running.
 
-Some stations supply no waveform. After two seconds, HassAmp can open the
-same public MP3 stream silently on this PC. This uses extra bandwidth and
-the bars can be a few seconds out of sync. It needs a direct station URL.
-The station gets a separate connection from your PC without your Home
-Assistant token. HassAmp never uses the microphone or saves audio.
+### Radio on Sendspin
 
-**Preferences → Playback** shows the connection status. Clear **Open a silent
-stream for radio bars** to disable the extra connection. Pausing, muting,
-minimizing the player or switching the display off also stops it.
+If MilkDrop has no waveform for a radio station, select **Spectrum analyzer**.
+On a single compatible [Sendspin](https://www.sendspin-audio.com/build/guide/use-cases/)
+player, HassAmp joins as a temporary display named **HassAmp Spectrum**.
+Music Assistant sends frequency levels with playback timestamps. HassAmp
+holds them until the speaker clock reaches each frame. The station stays
+open only on Music Assistant. HassAmp neither plays nor records audio.
+
+The display leaves when you stop, pause, mute, minimize or change players.
+To disable it, clear **Sync radio bars with Sendspin** in **Preferences →
+Playback**. You can also see the connection status there.
+
+This requires the Music Assistant app to accept a visualizer through its
+Sendspin connection and allow the current user to control the player.
+HassAmp leaves existing speaker groups alone. The oscilloscope always
+needs a waveform from MilkDrop. If neither source has data for the selected
+mode, the meter stays blank.
 
 The kbps, kHz and stereo indicators use the playing track's source format.
 Hover over them for the codec and exact sample rate. The player shows the
@@ -180,8 +189,9 @@ removal. Removing a queue entry leaves the library intact.
 
 Open **Preferences → Skins → Load skin** to choose a classic `.wsz` or `.zip` skin.
 **Winamp Classic** restores the bundled artwork. Missing sheets use the base skin.
-HassAmp reads selected bitmap sheets and playlist colors from the archive.
-It does not run plugins or support modern `.wal` skins.
+HassAmp reads bitmap sheets, playlist colors, the visualizer palette in
+`VISCOLOR.TXT` and window shapes in `REGION.TXT`. It does not run plugins or
+support modern `.wal` skins.
 
 Windows DPAPI protects your profile for the current user at
 `%LOCALAPPDATA%\HassAmp\connection.dat`. The last imported skin is copied to

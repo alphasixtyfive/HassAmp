@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 
 namespace HassAmp.Classic;
@@ -49,7 +50,8 @@ internal sealed class SpectrumAnalyzer
         Levels = new double[count];
         Peaks = new double[count];
         _velocity = new double[count];
-        if (HasFrame) ReadBands();
+        if (_last?.Length == Columns * 2) ReadSpectrum(_last);
+        else if (HasFrame) ReadBands();
     }
 
     // Merge neighboring bands in smaller displays so a narrow tone cannot fall between columns.
@@ -95,6 +97,28 @@ internal sealed class SpectrumAnalyzer
         }
     }
 
+    public void UpdateSpectrum(byte[]? frame)
+    {
+        if (frame?.Length != Columns * 2) { Update(null); return; }
+        if (frame == _last) return;
+        _last = frame;
+        Array.Clear(Wave);
+        ReadSpectrum(frame);
+    }
+
+    private void ReadSpectrum(ReadOnlySpan<byte> frame)
+    {
+        // Sendspin has already performed the FFT, with -60 to 0 dB encoded as 0 to 65535.
+        for (var band = 0; band < Levels.Length; band++)
+        {
+            int peak = 0;
+            var end = (band + 1) * Columns / Levels.Length;
+            for (var i = band * Columns / Levels.Length; i < end; i++)
+                peak = Math.Max(peak, (int)BinaryPrimitives.ReadUInt16BigEndian(frame[(i * 2)..]));
+            ApplyLevel(band, Math.Min(15, peak * (60d * 15 / (65535 * 54))));
+        }
+    }
+
     private void ReadBands()
     {
         ReadOnlySpan<int> edges = ThinBands ? ThinEdges : Edges;
@@ -107,17 +131,20 @@ internal sealed class SpectrumAnalyzer
             // Compensate for the Hann window and map a 54 dB range onto 15 pixels.
             var db = 20 * Math.Log10(Math.Max(power * 4 / Size, 0.0001));
             var level = Math.Clamp((db + 60) * 15 / 54, 0, 15);
-            Levels[band] = Math.Max(level, Levels[band] - BarFalloff[_analyzerSpeed]);
+            ApplyLevel(band, level);
+        }
+    }
 
-            // A peak accelerates downward until the bar catches it.
-            if (!ShowPeaks) continue;
-            _velocity[band] += PeakFalloff[_peakSpeed];
-            Peaks[band] -= _velocity[band];
-            if (Peaks[band] <= Levels[band])
-            {
-                Peaks[band] = Levels[band];
-                _velocity[band] = 0;
-            }
+    private void ApplyLevel(int band, double level)
+    {
+        Levels[band] = Math.Max(level, Levels[band] - BarFalloff[_analyzerSpeed]);
+        if (!ShowPeaks) return;
+        _velocity[band] += PeakFalloff[_peakSpeed];
+        Peaks[band] -= _velocity[band];
+        if (Peaks[band] <= Levels[band])
+        {
+            Peaks[band] = Levels[band];
+            _velocity[band] = 0;
         }
     }
 

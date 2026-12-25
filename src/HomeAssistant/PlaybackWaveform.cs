@@ -125,6 +125,17 @@ internal sealed class WaveformBuffer
     {
         // Tag 22 is waveform. Beat and color messages have no audio samples.
         if (packet.Length != 1033 || packet[0] != 22) return;
+        Enqueue(packet);
+    }
+
+    public void PushSpectrum(ReadOnlySpan<byte> packet)
+    {
+        // Sendspin spectrum frames contain 75 big endian 16 bit levels, never PCM.
+        if (packet.Length == 9 + 75 * 2 && packet[0] == 19) Enqueue(packet);
+    }
+
+    private void Enqueue(ReadOnlySpan<byte> packet)
+    {
         var time = BinaryPrimitives.ReadInt64BigEndian(packet[1..]);
         lock (_frames)
         {
@@ -141,6 +152,17 @@ internal sealed class WaveformBuffer
             var playhead = now + offset;
             while (_frames.TryPeek(out var next) && next.Time <= playhead) _current = _frames.Dequeue();
             return _current is { } frame && playhead - frame.Time is >= 0 and < 180_000 ? frame.Samples : null;
+        }
+    }
+
+    public void ClearFrom(long timestamp)
+    {
+        lock (_frames)
+        {
+            if (_current?.Time >= timestamp) _current = null;
+            var keep = _frames.TakeWhile(frame => frame.Time < timestamp).ToArray();
+            _frames.Clear();
+            foreach (var frame in keep) _frames.Enqueue(frame);
         }
     }
 

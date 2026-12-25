@@ -2,6 +2,11 @@
 
 A little Windows remote for Home Assistant with the classic Winamp 2.91 skin.
 
+**[Download for Windows x64](https://github.com/alphasixtyfive/HassAmp/releases/latest)**
+
+Choose **Standalone** to get everything in one ZIP. If you already have the
+.NET 10 Desktop Runtime, grab **Compact**. Unzip it and run `HassAmp.exe`.
+
 ![HassAmp playing The Prodigy with the classic playlist open](hassamp.png)
 
 Enter your Home Assistant URL and a long-lived access token, then pick a

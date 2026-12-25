@@ -6,7 +6,8 @@ square corners. Audio plays on the Home Assistant device you select.
 
 ## Connect
 
-1. [Build the player](#build-and-test) and run **HassAmp.exe**. The compact version uses
+1. [Download the latest release](https://github.com/alphasixtyfive/HassAmp/releases/latest).
+   Extract the ZIP and run **HassAmp.exe**. The compact version uses
    the Windows x64 .NET 10 Desktop Runtime. The standalone version
    includes its own runtime.
 2. Enter your Home Assistant address, including its port. Use HTTPS when
